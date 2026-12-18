@@ -2,41 +2,39 @@
 #include <windows.h>
 #include <stdint.h>
 
-/* GothicMod.exe 1.08k_mod（Steam）のアドレス */
-#define A_PRINTCHARS   0x006fff80   /* zCView::PrintChars(int x,int y,const zSTRING&) thiscall ret 0xc */
-#define A_GETFONTX     0x006e0210   /* zCFont::GetFontX(const zSTRING&) thiscall ret 4 */
-#define A_TEXLOAD      0x005c8af0   /* zCTexture* __cdecl zCTexture::Load(zSTRING&, int) */
-#define A_STR_TIDY     0x004032d0   /* std::string::_Tidy(bool) thiscall */
-#define A_STR_ASSIGN   0x00403010   /* std::string::assign(const char*, size_t) thiscall */
-#define A_ZSTRING_VT   0x007d06e8   /* zSTRING の vtable */
-#define A_ZRENDERER    0x008c5ed0   /* zCRenderer* zrenderer */
+/* アドレスは固定値を持たず、起動時に GothicMod.exe の .text をパターン検索して求める（sigs.h、gjp_resolve()） */
+#include "sigs.h"
+extern uint32_t g_addr[S_COUNT];
+#define A_PRINTCHARS   g_addr[S_PRINTCHARS]   /* zCView::PrintChars(int x,int y,const zSTRING&) thiscall ret 0xc */
+#define A_GETFONTX     g_addr[S_GETFONTX]     /* zCFont::GetFontX(const zSTRING&) thiscall ret 4 */
+#define A_TEXLOAD      g_addr[S_TEXLOAD]      /* zCTexture* __cdecl zCTexture::Load(zSTRING&, int) */
+#define A_STR_TIDY     g_addr[S_STR_TIDY]     /* std::string::_Tidy(bool) thiscall */
+#define A_STR_ASSIGN   g_addr[S_STR_ASSIGN]   /* std::string::assign(const char*, size_t) thiscall */
+#define A_PRINTLINE    g_addr[S_PRINTLINE]    /* 1 行描画（会話の選択肢など） */
+#define A_ZSTRING_VT   g_addr[S_ZSTRING_VT]   /* zSTRING の vtable */
+#define A_CONEVAL      g_addr[S_CONEVAL]      /* テスト用: コンソール命令の評価 */
+#define A_ZCTOR        g_addr[S_ZCTOR]        /* テスト用: std::string(const char*, allocator) */
+#define A_GKEY         g_addr[S_GKEY]         /* テスト用: キー入力 */
 
-/* VDFS の IAT（GothicMod.exe が序数で import） */
-#define IAT_FREAD      0x007d0498
-#define IAT_FINDNEXT   0x007d049c
-#define IAT_FINDOPEN   0x007d04a0
-#define IAT_FCLOSE     0x007d04a4
-#define IAT_FINDCLOSE  0x007d04a8
-#define IAT_SEARCHFILE 0x007d04ac
-#define IAT_GETDIR     0x007d04b0
-#define IAT_FTELL      0x007d04b4
-#define IAT_FSEEK      0x007d04b8
-#define IAT_FFILESIZE  0x007d04bc
-#define IAT_FOPEN      0x007d04cc
-#define IAT_FEXISTS    0x007d04d0
+/* IAT の位置はインポート表の名前から求める（VDFS は序数で import しているので、vdfs32g.dll の輸出名に引き直す）
+   X(名前, DLL, 関数, 必須) */
+#define GJP_IATS(X) \
+    X(FOPEN, "VDFS32G.dll", "vdf_fopen", 1) X(FCLOSE, "VDFS32G.dll", "vdf_fclose", 1) X(FREAD, "VDFS32G.dll", "vdf_fread", 1) \
+    X(FSEEK, "VDFS32G.dll", "vdf_fseek", 1) X(FTELL, "VDFS32G.dll", "vdf_ftell", 1) X(FFILESIZE, "VDFS32G.dll", "vdf_ffilesize", 1) \
+    X(FEXISTS, "VDFS32G.dll", "vdf_fexists", 1) X(SEARCHFILE, "VDFS32G.dll", "vdf_searchfile", 1) \
+    X(BINKOPEN, "binkw32.dll", "_BinkOpen@8", 1) X(BINKCOPYTOBUF, "binkw32.dll", "_BinkCopyToBuffer@28", 1) \
+    X(BINKCLOSE, "binkw32.dll", "_BinkClose@4", 1) X(BINKSETSOUNDSYS, "binkw32.dll", "_BinkSetSoundSystem@8", 1) \
+    X(DDCREATEEX, "DDRAW.dll", "DirectDrawCreateEx", 0) X(DICREATEEX, "DINPUT.dll", "DirectInputCreateEx", 0) \
+    X(CREATEWINDOWEXA, "USER32.dll", "CreateWindowExA", 0) X(SETWINDOWTEXTA, "USER32.dll", "SetWindowTextA", 0) \
+    X(GETACTIVEWINDOW, "USER32.dll", "GetActiveWindow", 0) X(GETFOCUS, "USER32.dll", "GetFocus", 0) \
+    X(SETFOREGROUNDWINDOW, "USER32.dll", "SetForegroundWindow", 0)
+#define GJP_IAT_ENUM(n, d, f, r) I_##n,
+enum { GJP_IATS(GJP_IAT_ENUM) I_COUNT };
+extern uint32_t g_iat[I_COUNT];
+#define IAT(n) g_iat[I_##n]
 
-/* binkw32 の IAT */
-#define IAT_BINKOPEN        0x007d0568
-#define IAT_BINKCOPYTOBUF   0x007d055c
-#define IAT_BINKCLOSE       0x007d0564
-#define IAT_BINKDOFRAME     0x007d0550
-#define IAT_BINKGOTO        0x007d0570
-/* テスト用 */
-#define IAT_DDCREATEEX      0x007d0044
-#define IAT_DICREATEEX      0x007d004c
-#define IAT_CREATEWINDOWEXA 0x007d03b8
-#define IAT_SETWINDOWTEXTA  0x007d0444
-#define IAT_GETACTIVEWINDOW 0x007d0398
+/* exe のデータ（.rdata/.data）から、終端の 0 まで含めてちょうど 1 か所だけある文字列を探す。なければ 0 */
+uint32_t gjp_find_data(const char *s, int n);
 
 /* zCFont */
 #define FONT_NAME(f)   ((ZStr *)(f))

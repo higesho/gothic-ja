@@ -367,7 +367,7 @@ static void __fastcall hk_PrintChars(void *view, void *edx, int x, int y, ZStr *
     jp_draw(font, j, s, x, pc_fn, &c);
 }
 
-/* 1 行描画（会話の選択肢など）0x756b20: ecx=view, edx=行（+8 x, +0xc y, +0x14 zSTRING）, [font], [?] */
+/* 1 行描画（会話の選択肢など）A_PRINTLINE: ecx=view, edx=行（+8 x, +0xc y, +0x14 zSTRING）, [font], [?] */
 static void *o_PrintLine;
 static __declspec(naked) void __stdcall call_PrintLine(void *v, void *t, void *f, int a)
 {
@@ -445,13 +445,19 @@ void font_install(void)
 #ifdef GJP_TEST
     if (!getenv("GJP_NOPL"))
 #endif
-    o_PrintLine = gjp_hook(0x756b20, 6, "\x55\x8b\xec\x83\xe4\xf8", hk_PrintLine);
-    /* 折り返しの区切り文字 " #+*~`´=/&\\\n\t"（0x852e38）の ´(0xB4) は EUC の第 1 バイト（器 など）と
+    o_PrintLine = gjp_hook(A_PRINTLINE, 6, "\x55\x8b\xec\x83\xe4\xf8", hk_PrintLine);
+    /* 折り返しの区切り文字 " #+*~`´=/&\\\n\t" の ´(0xB4) は EUC の第 1 バイト（器 など）と
        重なり、漢字の途中で行が切れる。空白に置き換える */
-    if (!memcmp((void *)0x852e38, " #+*~`\xb4=/&\\\n\t", 13)) gjp_wr(0x852e38 + 6, " ", 1);
-    else glog("delimiter string not found");
+    {
+        static const char d1[] = " #+*~`\xb4=/&\\\n\t";
+        uint32_t a = gjp_find_data(d1, sizeof d1);
+        if (a) gjp_wr(a + 6, " ", 1); else glog("delimiter string not found");
+    }
     /* 文書（DOC_PRINTLINES）などの折り返しが使う 2 本目の区切り文字列。´(0xB4) と §(0xA7) が EUC の文字の中で切れる */
-    if (!memcmp((void *)0x858d70, " -_#+*~`\xb4=/&%$\xa7\"{[]})\\\n", 23)) { gjp_wr(0x858d70 + 8, " ", 1); gjp_wr(0x858d70 + 14, " ", 1); }
-    else glog("delimiter string 2 not found");
+    {
+        static const char d2[] = " -_#+*~`\xb4=/&%$\xa7\"{[]})\\\n";
+        uint32_t a = gjp_find_data(d2, sizeof d2);
+        if (a) { gjp_wr(a + 8, " ", 1); gjp_wr(a + 14, " ", 1); } else glog("delimiter string 2 not found");
+    }
     glog("font hooks %p %p", o_PrintChars, o_GetFontX);
 }

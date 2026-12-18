@@ -280,13 +280,13 @@ static void *iat(uint32_t a, void *fn)
 void vdf_install(void)
 {
     InitializeCriticalSection(&g_cs);
-    o_fopen = (fopen_t)iat(IAT_FOPEN, hk_fopen);
-    o_fclose = (fclose_t)iat(IAT_FCLOSE, hk_fclose);
-    o_fread = (fread_t)iat(IAT_FREAD, hk_fread);
-    o_fseek = (fseek_t)iat(IAT_FSEEK, hk_fseek);
-    o_ftell = (ftell_t)iat(IAT_FTELL, hk_ftell);
-    o_fsize = (fsize_t)iat(IAT_FFILESIZE, hk_fsize);
-    o_fexists = (fexists_t)iat(IAT_FEXISTS, hk_fexists);
-    o_search = (search_t)iat(IAT_SEARCHFILE, hk_search);
+    o_fopen = (fopen_t)iat(IAT(FOPEN), hk_fopen);
+    o_fclose = (fclose_t)iat(IAT(FCLOSE), hk_fclose);
+    o_fread = (fread_t)iat(IAT(FREAD), hk_fread);
+    o_fseek = (fseek_t)iat(IAT(FSEEK), hk_fseek);
+    o_ftell = (ftell_t)iat(IAT(FTELL), hk_ftell);
+    o_fsize = (fsize_t)iat(IAT(FFILESIZE), hk_fsize);
+    o_fexists = (fexists_t)iat(IAT(FEXISTS), hk_fexists);
+    o_search = (search_t)iat(IAT(SEARCHFILE), hk_search);
     glog("vdf hooked (fopen %p)", o_fopen);
 }

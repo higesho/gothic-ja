@@ -196,7 +196,7 @@ static HRESULT WINAPI hk_DDCreateEx(GUID *g, LPVOID *o, REFIID iid, IUnknown *u)
     return r;
 }
 
-/* コンソール命令をゲームの評価関数（0x641420）で直接実行する（テスト専用） */
+/* コンソール命令をゲームの評価関数（A_CONEVAL）で直接実行する（テスト専用） */
 typedef struct { void *vt; uint32_t al; char *p; uint32_t len, res; } GZStr;
 typedef void (__fastcall *ZCtor_t)(void *self, void *edx, const char *s, void *al);
 typedef void (__fastcall *ZTidy_t)(void *self, void *edx, int b);
@@ -205,13 +205,13 @@ static void con_eval(const char *s)
 {
     GZStr in, msg; char al = 0; int r;
     memset(&in, 0, sizeof in); memset(&msg, 0, sizeof msg);
-    in.vt = msg.vt = (void *)0x7d06e8;
-    ((ZCtor_t)0x409db0)(&in.al, 0, s, &al);
-    ((ZCtor_t)0x409db0)(&msg.al, 0, "", &al);
-    r = ((ConEval_t)0x641420)(&in, &msg);
+    in.vt = msg.vt = (void *)A_ZSTRING_VT;
+    ((ZCtor_t)A_ZCTOR)(&in.al, 0, s, &al);
+    ((ZCtor_t)A_ZCTOR)(&msg.al, 0, "", &al);
+    r = ((ConEval_t)A_CONEVAL)(&in, &msg);
     glog("con '%s' -> %d '%s'", s, r, msg.p ? msg.p : "");
-    ((ZTidy_t)0x4032d0)(&in.al, 0, 1);
-    ((ZTidy_t)0x4032d0)(&msg.al, 0, 1);
+    ((ZTidy_t)A_STR_TIDY)(&in.al, 0, 1);
+    ((ZTidy_t)A_STR_TIDY)(&msg.al, 0, 1);
 }
 /* ---- DirectInput ---- */
 typedef HRESULT (WINAPI *DICreateEx_t)(HINSTANCE, DWORD, REFIID, LPVOID *, LPUNKNOWN);
@@ -408,14 +408,14 @@ void test_install(void)
     s = strrchr(exe, '\\'); if (s) s[1] = 0;
     sprintf(g_dir2, "%sGothicJP\\", exe);
     sprintf(g_cmdpath, "%scmd.txt", g_dir2);
-    o_DDCreateEx = *(DDCreateEx_t *)IAT_DDCREATEEX; gjp_wr32(IAT_DDCREATEEX, (uint32_t)hk_DDCreateEx);
-    o_DICreateEx = *(DICreateEx_t *)IAT_DICREATEEX; gjp_wr32(IAT_DICREATEEX, (uint32_t)hk_DICreateEx);
-    gjp_wr32(IAT_CREATEWINDOWEXA, (uint32_t)hk_CreateWindowExA);
-    gjp_wr32(IAT_SETWINDOWTEXTA, (uint32_t)hk_SetWindowTextA);
-    gjp_wr32(IAT_GETACTIVEWINDOW, (uint32_t)hk_GetActiveWindow);
-    gjp_wr32(0x7d0428, (uint32_t)hk_GetFocus);
-    o_GKey = (GKey_t)gjp_hook(0x473220, 7, "\x53\x56\x57\x8b\x7c\x24\x10", hk_GKey);
-    gjp_wr32(0x7d0420, (uint32_t)hk_SetForegroundWindow);
+    o_DDCreateEx = *(DDCreateEx_t *)IAT(DDCREATEEX); gjp_wr32(IAT(DDCREATEEX), (uint32_t)hk_DDCreateEx);
+    o_DICreateEx = *(DICreateEx_t *)IAT(DICREATEEX); gjp_wr32(IAT(DICREATEEX), (uint32_t)hk_DICreateEx);
+    gjp_wr32(IAT(CREATEWINDOWEXA), (uint32_t)hk_CreateWindowExA);
+    gjp_wr32(IAT(SETWINDOWTEXTA), (uint32_t)hk_SetWindowTextA);
+    gjp_wr32(IAT(GETACTIVEWINDOW), (uint32_t)hk_GetActiveWindow);
+    gjp_wr32(IAT(GETFOCUS), (uint32_t)hk_GetFocus);
+    o_GKey = (GKey_t)gjp_hook(A_GKEY, 7, "\x53\x56\x57\x8b\x7c\x24\x10", hk_GKey);
+    gjp_wr32(IAT(SETFOREGROUNDWINDOW), (uint32_t)hk_SetForegroundWindow);
     iat_patch(GetModuleHandleA("mss32.dll"), "KERNEL32.dll", "GetProcAddress", hk_GetProcAddress);
     glog("test hooks installed");
 }

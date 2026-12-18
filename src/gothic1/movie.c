@@ -7,7 +7,6 @@
 #include <string.h>
 #include "gjp.h"
 
-#define IAT_BINKSETSOUNDSYS 0x007d054c
 
 typedef struct { int t0, t1; WCHAR *text; } MSub;
 typedef struct { char name[32]; MSub *subs; int n; } MMovie;
@@ -265,8 +264,8 @@ static void __stdcall hk_Close(void *bink)
 
 void movie_install(void)
 {
-    o_SetSoundSys = *(SetSoundSys_t *)IAT_BINKSETSOUNDSYS; gjp_wr32(IAT_BINKSETSOUNDSYS, (uint32_t)hk_SetSoundSys);
-    o_BinkOpen = *(BinkOpen_t *)IAT_BINKOPEN; gjp_wr32(IAT_BINKOPEN, (uint32_t)hk_BinkOpen);
-    o_Copy = *(CopyToBuf_t *)IAT_BINKCOPYTOBUF; gjp_wr32(IAT_BINKCOPYTOBUF, (uint32_t)hk_Copy);
-    o_Close = *(BinkClose_t *)IAT_BINKCLOSE; gjp_wr32(IAT_BINKCLOSE, (uint32_t)hk_Close);
+    o_SetSoundSys = *(SetSoundSys_t *)IAT(BINKSETSOUNDSYS); gjp_wr32(IAT(BINKSETSOUNDSYS), (uint32_t)hk_SetSoundSys);
+    o_BinkOpen = *(BinkOpen_t *)IAT(BINKOPEN); gjp_wr32(IAT(BINKOPEN), (uint32_t)hk_BinkOpen);
+    o_Copy = *(CopyToBuf_t *)IAT(BINKCOPYTOBUF); gjp_wr32(IAT(BINKCOPYTOBUF), (uint32_t)hk_Copy);
+    o_Close = *(BinkClose_t *)IAT(BINKCLOSE); gjp_wr32(IAT(BINKCLOSE), (uint32_t)hk_Close);
 }

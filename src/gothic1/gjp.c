@@ -9,6 +9,7 @@
 #include <stdint.h>
 #include <string.h>
 #include <stdlib.h>
+#define GJP_SIGS_TABLE
 #include "gjp.h"
 
 void proxy_init(void);
@@ -44,6 +45,7 @@ static void *hook(uint32_t a, int n, const char *expect, void *fn)
 {
     uint8_t *t;
     uint8_t j[5];
+    if (!a) return 0;
     if (memcmp((void *)a, expect, n)) { glog("hook %08x: bytes differ", a); return 0; }
     t = (uint8_t *)VirtualAlloc(0, 32, MEM_COMMIT, PAGE_EXECUTE_READWRITE);
     memcpy(t, (void *)a, n);
@@ -289,14 +291,125 @@ static void load_skip(void)
     free(b);
 }
 
-/* ---- 初期化 ---- */
-static int game_ok(void)
+/* ---- 位置の検索（固定アドレスを持たない） ---- */
+uint32_t g_addr[S_COUNT];
+uint32_t g_iat[I_COUNT];
+static uint32_t g_text_lo, g_text_hi;
+
+typedef struct { const char *dll, *fn; int req; } IatDef;
+#define GJP_IAT_DEF(n, d, f, r) { d, f, r },
+static const IatDef g_iatdef[I_COUNT] = { GJP_IATS(GJP_IAT_DEF) };
+
+static IMAGE_NT_HEADERS *nt_of(HMODULE m)
 {
-    /* PrintChars・GetFontX・vdf IAT の位置が想定どおりか */
-    return !memcmp((void *)A_PRINTCHARS, "\x64\xa1\x00\x00\x00\x00\x6a\xff", 8)
-        && !memcmp((void *)A_GETFONTX, "\x8b\x54\x24\x04\x56\x8b\x72\x08", 8);
+    IMAGE_DOS_HEADER *d = (IMAGE_DOS_HEADER *)m;
+    if (!m || d->e_magic != IMAGE_DOS_SIGNATURE) return 0;
+    return (IMAGE_NT_HEADERS *)((char *)m + d->e_lfanew);
 }
 
+/* "8b 54 ?? ..." を .text から探す。一致がちょうど 1 か所なら種類に応じた位置、なければ 0 */
+static uint32_t sig_find(const Sig *g)
+{
+    uint8_t b[160], m[160]; int n = 0, hits = 0, k = -1, i; const char *p = g->pat; uint32_t a, hit = 0, r;
+    while (*p && n < 160) {
+        if (*p == ' ') { p++; continue; }
+        if (p[0] == '?') { b[n] = 0; m[n++] = 0; p += 2; continue; }
+        { char h[3]; h[0] = p[0]; h[1] = p[1]; h[2] = 0; b[n] = (uint8_t)strtoul(h, 0, 16); m[n++] = 1; p += 2; }
+    }
+    for (i = 0; i < n; i++) if (m[i]) { k = i; break; }
+    if (k < 0) return 0;
+    for (a = g_text_lo; a + n <= g_text_hi; a++) {
+        const uint8_t *c = (const uint8_t *)a;
+        if (c[k] != b[k]) continue;
+        for (i = 0; i < n; i++) if (m[i] && c[i] != b[i]) break;
+        if (i < n) continue;
+        if (++hits > 1) break;
+        hit = a;
+    }
+    if (hits != 1) { glog("sig %s: %d hits", g->name, hits); return 0; }
+    r = hit + g->off;
+    if (g->kind == 1) return *(uint32_t *)r;
+    if (g->kind == 2) {
+        if (*(uint8_t *)r != 0xe8) return 0;
+        r = r + 5 + *(int32_t *)(r + 1);
+        return (r >= g_text_lo && r < g_text_hi) ? r : 0;
+    }
+    return r;
+}
+
+/* 輸出表で序数から名前を引く */
+static const char *export_name(HMODULE m, WORD ord)
+{
+    IMAGE_NT_HEADERS *h = nt_of(m); IMAGE_EXPORT_DIRECTORY *e; DWORD *names; WORD *ords; DWORD i;
+    if (!h || !h->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_EXPORT].VirtualAddress) return 0;
+    e = (IMAGE_EXPORT_DIRECTORY *)((char *)m + h->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_EXPORT].VirtualAddress);
+    names = (DWORD *)((char *)m + e->AddressOfNames); ords = (WORD *)((char *)m + e->AddressOfNameOrdinals);
+    for (i = 0; i < e->NumberOfNames; i++) if (ords[i] + e->Base == ord) return (char *)m + names[i];
+    return 0;
+}
+
+/* exe のインポート表から dll!fn の IAT の位置を求める（序数の import は輸出名に引き直して比べる） */
+static uint32_t iat_slot(HMODULE exe, const char *dll, const char *fn)
+{
+    IMAGE_NT_HEADERS *h = nt_of(exe); IMAGE_IMPORT_DESCRIPTOR *d;
+    if (!h) return 0;
+    d = (IMAGE_IMPORT_DESCRIPTOR *)((char *)exe + h->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT].VirtualAddress);
+    for (; d->Name; d++) {
+        IMAGE_THUNK_DATA32 *o, *f; HMODULE dm;
+        if (_stricmp((char *)exe + d->Name, dll)) continue;
+        dm = GetModuleHandleA(dll);
+        o = (IMAGE_THUNK_DATA32 *)((char *)exe + (d->OriginalFirstThunk ? d->OriginalFirstThunk : d->FirstThunk));
+        f = (IMAGE_THUNK_DATA32 *)((char *)exe + d->FirstThunk);
+        for (; o->u1.AddressOfData; o++, f++) {
+            const char *nm;
+            if (IMAGE_SNAP_BY_ORDINAL32(o->u1.Ordinal)) nm = export_name(dm, (WORD)IMAGE_ORDINAL32(o->u1.Ordinal));
+            else nm = (const char *)((IMAGE_IMPORT_BY_NAME *)((char *)exe + o->u1.AddressOfData))->Name;
+            if (nm && !strcmp(nm, fn)) return (uint32_t)&f->u1.Function;
+        }
+    }
+    return 0;
+}
+
+uint32_t gjp_find_data(const char *str, int n)
+{
+    HMODULE exe = GetModuleHandleA(0); IMAGE_NT_HEADERS *h = nt_of(exe); IMAGE_SECTION_HEADER *sec; int i; uint32_t hit = 0, hits = 0;
+    if (!h) return 0;
+    sec = IMAGE_FIRST_SECTION(h);
+    for (i = 0; i < h->FileHeader.NumberOfSections; i++) {
+        uint32_t lo = (uint32_t)exe + sec[i].VirtualAddress, hi = lo + sec[i].Misc.VirtualSize, a;
+        if (!strncmp((char *)sec[i].Name, ".text", 8) || !strncmp((char *)sec[i].Name, ".rsrc", 8) || !strncmp((char *)sec[i].Name, ".reloc", 8)) continue;
+        for (a = lo; a + n <= hi; a++)
+            if (*(char *)a == str[0] && !memcmp((void *)a, str, n)) { hit = a; hits++; }
+    }
+    return hits == 1 ? hit : 0;
+}
+
+/* 必要な位置をすべて求める。必須のものが 1 つでも見つからなければ 0（パッチを入れない） */
+static int gjp_resolve(void)
+{
+    HMODULE exe = GetModuleHandleA(0); IMAGE_NT_HEADERS *h = nt_of(exe); IMAGE_SECTION_HEADER *sec; int i, ok = 1;
+    if (!h) return 0;
+    sec = IMAGE_FIRST_SECTION(h);
+    for (i = 0; i < h->FileHeader.NumberOfSections; i++)
+        if (!strncmp((char *)sec[i].Name, ".text", 8)) { g_text_lo = (uint32_t)exe + sec[i].VirtualAddress; g_text_hi = g_text_lo + sec[i].Misc.VirtualSize; }
+    if (!g_text_lo) { glog("no .text"); return 0; }
+    for (i = 0; i < S_COUNT; i++) {
+        g_addr[i] = sig_find(&g_sigs[i]);
+        glog("sig %-10s %08x", g_sigs[i].name, g_addr[i]);
+        if (!g_addr[i] && i < S_CONEVAL) ok = 0;   /* S_CONEVAL 以降はテスト用 */
+    }
+    for (i = 0; i < I_COUNT; i++) {
+        g_iat[i] = iat_slot(exe, g_iatdef[i].dll, g_iatdef[i].fn);
+        glog("iat %s!%s %08x", g_iatdef[i].dll, g_iatdef[i].fn, g_iat[i]);
+        if (!g_iat[i] && g_iatdef[i].req) ok = 0;
+    }
+    /* 念のため、PrintChars・GetFontX の先頭が想定どおりか */
+    if (ok && (memcmp((void *)A_PRINTCHARS, "\x64\xa1\x00\x00\x00\x00\x6a\xff", 8)
+            || memcmp((void *)A_GETFONTX, "\x8b\x54\x24\x04\x56\x8b\x72\x08", 8))) ok = 0;
+    return ok;
+}
+
+/* ---- 初期化 ---- */
 static void init(HMODULE mod)
 {
     char exe[MAX_PATH], *s;
@@ -304,7 +417,7 @@ static void init(HMODULE mod)
     s = strrchr(exe, '\\'); if (s) s[1] = 0;
     sprintf(g_dir, "%sGothicJP\\", exe);
     GetModuleFileNameA(0, exe, MAX_PATH);
-    if (!game_ok()) { glog("not Gothic 1.08k_mod: %s", exe); return; }
+    if (!gjp_resolve()) { glog("not Gothic 1.08k_mod: %s", exe); return; }
     map_init(&g_script); map_init(&g_ou); map_init(&g_skip); map_init(&g_exe);
     breaks_init();
     load_tsv("script.tsv", &g_script, 1);
