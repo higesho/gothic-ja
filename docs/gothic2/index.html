@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ゴシック II 日本語化パッチ — ゴシック シリーズ 日本語化プロジェクト</title>
+<meta name="description" content="Steam 版 ゴシック II（Gothic II: Gold Edition）を日本語で遊べるようにする、非公式のファンメイドパッチ。">
+<meta property="og:type" content="article">
+<meta property="og:title" content="ゴシック II 日本語化パッチ">
+<meta property="og:description" content="Steam 版 ゴシック II（Gothic II: Gold Edition）を日本語で遊べるようにする、非公式のファンメイドパッチ。">
+<meta property="og:url" content="https://higesho.github.io/gothic-ja/gothic2/">
+<meta property="og:image" content="https://higesho.github.io/gothic-ja/gothic2/img/title.jpg">
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<header class="jpn" id="jpn"><div class="jpn-band"><a class="jpn-home" href="https://higesho.github.io/ja/">日本語化プロジェクト</a></div></header>
+<script src="https://higesho.github.io/ja/nav.js"></script>
+
+<main class="band">
+<section class="hero">
+<p class="sub">Gothic II: Gold Edition</p>
+<h1>ゴシック II 日本語化パッチ</h1>
+<p class="tag">Steam 版の「Gothic II: Gold Edition」（拡張「Night of the Raven」入り）を日本語で遊べるようにする、非公式のファンメイドパッチです。
+メニュー、会話の字幕と選択肢、日誌、品物の名前と説明、本や手紙、ムービーの字幕を日本語にしています。
+拡張なしの「Gothic II Classic」も日本語になります。
+ゲームのフォルダにファイルを置くだけで日本語になり、消せば英語に戻ります。</p>
+<p><a class="dl" href="https://github.com/higesho/gothic-ja/releases/tag/gothic2-v1.0">ダウンロード（GitHub）</a></p>
+</section>
+
+<div class="text">
+<h2>どんなゲーム？</h2>
+<p>ゴシック II は、2002年に Piranha Bytes が発表した 3D のロールプレイングゲームで、ゴシックの続編です。
+翌年には、新しい土地と物語を加える拡張「Night of the Raven」が出ました。</p>
+<p>前作で眠り人を封じた主人公は、崩れた神殿の瓦礫の下で力を失っていました。
+彼を救い出した魔導師ザルダスは、眠り人が最後に呼び寄せた竜とオークの軍勢が、鉱山の谷に集まっていると告げます。
+主人公は港町コリニスへ向かい、王の聖騎士たちに危機を知らせるため、まずは町の中で認められる道を探します。</p>
+<p>民兵として聖騎士に仕えるか、農場の傭兵に加わるか、修道院で火の魔導師を目指すか。
+どの道を選ぶかで、学べる技も、出会う人々の態度も変わっていきます。
+拡張では、水の魔導師とともに、島の忘れられた地ジャルケンダルと、そこに潜む元鉱石男爵レイヴンの企みに挑みます。</p>
+</div>
+
+<h2>画面</h2>
+<div class="shots">
+  <figure><img src="img/title.jpg" alt="タイトル画面のメニュー" loading="lazy"><figcaption>タイトル</figcaption></figure>
+  <figure><img src="img/intro.jpg" alt="オープニングのムービーの字幕" loading="lazy"><figcaption>オープニングの字幕</figcaption></figure>
+  <figure><img src="img/talk.jpg" alt="ザルダスが主人公に話す" loading="lazy"><figcaption>会話</figcaption></figure>
+  <figure><img src="img/choice.jpg" alt="会話の選択肢" loading="lazy"><figcaption>会話の選択肢</figcaption></figure>
+  <figure><img src="img/inventory.jpg" alt="持ち物の画面" loading="lazy"><figcaption>持ち物</figcaption></figure>
+  <figure><img src="img/book.jpg" alt="宝箱のそばに置かれた手紙" loading="lazy"><figcaption>手紙</figcaption></figure>
+</div>
+
+<div class="text">
+<h2>入れ方</h2>
+<ol>
+<li>ダウンロードした <code>Gothic2_JP.zip</code> を展開します。</li>
+<li>中の <code>winmm.dll</code> と <code>GothicJP</code> フォルダを、ゲームのフォルダの中の <code>system</code> フォルダ（<code>Gothic2.exe</code> があるフォルダ）にコピーします。Steam のライブラリで Gothic II を右クリックし、「管理」→「ローカルファイルを閲覧」を選ぶと、ゲームのフォルダが開きます。</li>
+<li>いつもどおり Steam から起動します。</li>
+</ol>
+<p>ゲームのファイルは書き換えません。</p>
+
+<h2>外し方</h2>
+<p><code>system</code> フォルダから <code>winmm.dll</code> と <code>GothicJP</code> フォルダを消します。英語に戻ります。
+セーブデータは英語版と共通です。</p>
+
+<h2>遊ぶときの注意</h2>
+<ul>
+<li>声は英語のままで、字幕を日本語で出します。字幕が出ないときは、「オプション」→「ゲーム設定」の「字幕」を「オン」にしてください。</li>
+<li>字幕を付けたムービーは、オープニング、拡張のオープニング、2 本のエンディングです。竜やオークの襲撃などのムービーは、はっきりした台詞がないため字幕はありません。</li>
+<li>訳文は <code>GothicJP\script.tsv</code> と <code>GothicJP\ou.tsv</code>（UTF-8 のテキスト）にあります。自由に直せます。次の起動から反映されます。</li>
+<li>ムービーを流すとゲームが落ちる場合は、<code>system\SystemPack.ini</code> の <code>FixBink=1</code> を <code>FixBink=0</code> にしてください。英語のままでも起きることがある、SystemPack の設定による問題です。</li>
+<li>セーブの名前は半角英数字で入力してください。</li>
+<li>タイトルのロゴ、制作者の名前、ビデオカードや音声出力の名前、セーブ画面のプレイ時間の表示は英語のままです。</li>
+<li>確かめたのは Steam 版（Gothic2.exe 2.6 fix、SystemPack 1.8 入り）です。GOG 版などでは確かめていません。パッチは Gothic2.exe の中の必要な場所を起動のたびに探すので、同じ 2.6 の系統なら動く見込みがあります。見つからない場合は何もせず、英語のまま起動します。</li>
+<li>MOD と一緒に使うと、MOD の台詞は英語のままになったり、表示が崩れたりすることがあります。</li>
+</ul>
+
+<h2>更新の記録</h2>
+<ul>
+<li>v1.0（2026-12-19）: 最初の公開。</li>
+</ul>
+
+<h2>ご意見・誤訳の報告</h2>
+<p>誤訳や不自然な訳に気づいたら、<a href="https://github.com/higesho/gothic-ja/issues">GitHub の Issues</a> で教えてください。</p>
+
+<h2>クレジット</h2>
+<ul>
+<li>このパッチの使用は自己責任でお願いします。</li>
+<li>文字の表示には BIZ UD明朝（Copyright 2022 The BIZ UDMincho Project Authors、SIL Open Font License 1.1）を使っています。</li>
+<li>配布物に原作のプログラムやデータは入っていません。</li>
+</ul>
+</div>
+</main>
+
+<footer class="foot"><div class="band">
+  <p>非公式のファン翻訳です。開発元・販売元とは関係ありません。</p>
+  <p>Gothic II の権利は THQ Nordic にあります。ゲームの画像・文章の権利は原作の権利者にあります。</p>
+</div></footer>
+</body>
+</html>
