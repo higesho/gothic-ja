@@ -14,17 +14,18 @@ Steam で販売されている版を対象にしています。
 | ゴシック（Gothic） | 公開中 | [Gothic_JP.zip](https://github.com/higesho/gothic-ja/releases/tag/gothic1-v1.1) |
 | ゴシック II（Gothic II: Gold Edition） | 公開中 | [Gothic2_JP.zip](https://github.com/higesho/gothic-ja/releases/tag/gothic2-v1.1) |
 | ゴシック 3（Gothic 3） | 公開中 | [Gothic3_JP.zip](https://github.com/higesho/gothic-ja/releases/tag/gothic3-v1.0) |
+| ゴシック 3 フォーセイクン・ゴッズ（Gothic 3: Forsaken Gods Enhanced Edition） | 公開中 | [Gothic3FG_JP.zip](https://github.com/higesho/gothic-ja/releases/tag/gothic3fg-v1.0) |
 
 入れ方と外し方は、サイトの各作品のページをご覧ください。
 どのパッチも、ゲームのファイルを書き換えません。配布物には原作のプログラムやデータは入っていません。
 
 ## ソース
 
-`src/gothic1/`（ゴシック）、`src/gothic2/`（ゴシック II）、`src/gothic3/`（ゴシック 3）は、日本語化 DLL のソースです（ゴシック II は `wsock32.dll`、ほかは `winmm.dll`）。Visual Studio 2022 の `build.bat` でビルドします。
+`src/gothic1/`（ゴシック）、`src/gothic2/`（ゴシック II）、`src/gothic3/`（ゴシック 3）、`src/gothic3fg/`（ゴシック 3 フォーセイクン・ゴッズ）は、日本語化 DLL のソースです（ゴシック II は `wsock32.dll`、ほかは `winmm.dll`）。Visual Studio 2022 の `build.bat` でビルドします。
 
 DLL は exe の中の位置を固定値で持たず、起動時に `sigs.h` のパターンで探します。`sigs.h` は `mksig.py`（Python と pefile が必要）が Steam 版の `GothicMod.exe`（ゴシック II は `Gothic2.exe`）から作ります。
 
-ゴシック 3 の DLL は、ゲームの DLL が公開している関数を名前で探すので、`sigs.h` は使いません。ビルドには [MinHook](https://github.com/TsudaKageyu/minhook)（BSD ライセンス）を `src/gothic3/minhook/` に置いてください。
+ゴシック 3 とフォーセイクン・ゴッズの DLL は、ゲームの DLL が公開している関数を名前で探すので、`sigs.h` は使いません。ビルドには [MinHook](https://github.com/TsudaKageyu/minhook)（BSD ライセンス）を `src/gothic3/minhook/`（フォーセイクン・ゴッズは `src/gothic3fg/minhook/`）に置いてください。
 
 ## ご意見・誤訳の報告
 
@@ -32,5 +33,5 @@ DLL は exe の中の位置を固定値で持たず、起動時に `sigs.h` の�
 
 ## クレジット・権利
 
-- Gothic、Gothic II の権利は THQ Nordic にあります。ゲームの画像・文章の権利は原作の権利者にあります。
+- Gothic、Gothic II、Gothic 3、Gothic 3: Forsaken Gods の権利は THQ Nordic にあります。ゲームの画像・文章の権利は原作の権利者にあります。
 - 文字の表示には BIZ UD明朝（Copyright 2022 The BIZ UDMincho Project Authors、SIL Open Font License 1.1）を使っています。
