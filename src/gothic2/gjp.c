@@ -1,4 +1,4 @@
-/* Gothic II: Night of the Raven (2.6, Steam) 日本語化 DLL（winmm.dll の代理）
+/* Gothic II: Night of the Raven (2.6, Steam) 日本語化 DLL（wsock32.dll の代理。v1.0 は winmm.dll）
  *  - VDFS の IAT をフックし、GOTHIC.DAT / MENU.DAT / OU.BIN を訳入りに作り直して渡す
  *  - 日本語グリフのページ画像（ZTEX）を仮想ファイルとして渡す
  *  - zCView::PrintChars と zCFont::GetFontX を差し替え、EUC-JP の 2 バイト文字を描く
@@ -463,7 +463,11 @@ BOOL WINAPI DllMain(HINSTANCE h, DWORD reason, LPVOID r)
     if (reason == DLL_PROCESS_ATTACH) {
         DisableThreadLibraryCalls(h);
         proxy_init();
-        init(h);
+        /* 旧版の winmm.dll と新版の wsock32.dll が両方あっても、フックは一度だけ */
+        if (!GetEnvironmentVariableA("GOTHICJP_ACTIVE", NULL, 0)) {
+            SetEnvironmentVariableA("GOTHICJP_ACTIVE", "1");
+            init(h);
+        }
     }
     return TRUE;
 }

@@ -15,6 +15,7 @@ extern uint32_t g_addr[S_COUNT];
 #define A_CONEVAL      g_addr[S_CONEVAL]      /* テスト用: コンソール命令の評価 */
 #define A_ZCTOR        g_addr[S_ZCTOR]        /* テスト用: std::string(const char*, allocator) */
 #define A_GKEY         g_addr[S_GKEY]         /* テスト用: キー入力 */
+#define A_OGAME        g_addr[S_OGAME]        /* oCGame** ogame（無くてもよい） */
 
 /* IAT の位置はインポート表の名前から求める（VDFS は序数で import しているので、vdfs32g.dll の輸出名に引き直す）
    X(名前, DLL, 関数, 必須) */

@@ -100,6 +100,53 @@ HFONT font_gdi(int px)
     return CreateFontW(-px, 0, 0, 0, g_weight, 0, 0, 0, SHIFTJIS_CHARSET, OUT_TT_ONLY_PRECIS,
                        CLIP_DEFAULT_PRECIS, ANTIALIASED_QUALITY, DEFAULT_PITCH, g_face);
 }
+/* 4 倍の大きさで描いて縮める。縦横それぞれ 1/4 画素ずつずらした 16 通りのうち、
+   線がいちばんくっきりする（値の二乗和が大きい）位置を選ぶ。
+   そのまま小さく描くと、明朝の細い縦線（刻の刂など）が 2 列に割れて薄くなり、ゲームでは消える */
+#define SS 4
+static int glyph_render_ss(WCHAR wc, int em, int cw, int ch, uint8_t *dst, int pitch)
+{
+    static uint8_t buf[256 * 256];
+    static uint16_t hi[(64 * SS + 16) * (64 * SS + 16)];
+    GLYPHMETRICS gm; MAT2 m = { {0, 1}, {0, 0}, {0, 0}, {0, 1} };
+    int asc, n, x, y, bw, ox, oy, top, W = cw * SS + 16, H = ch * SS + 16, sx, sy, bsx = 0, bsy = 0;
+    double best = -1;
+    HFONT f = gdi_font(em * SS, &asc);
+    SelectObject(g_dc, f);
+    n = GetGlyphOutlineW(g_dc, wc, GGO_GRAY8_BITMAP, &gm, sizeof buf, buf, &m);
+    if (n == GDI_ERROR || n == 0) return 0;
+    bw = (gm.gmBlackBoxX + 3) & ~3;
+    memset(hi, 0, W * H * sizeof hi[0]);
+    ox = (cw * SS - (int)gm.gmCellIncX) / 2 + gm.gmptGlyphOrigin.x + 8;
+    top = (ch - em) * SS / 2 + em * SS * 88 / 100;
+    oy = top - gm.gmptGlyphOrigin.y + 8;
+    for (y = 0; y < (int)gm.gmBlackBoxY; y++) {
+        int dy = oy + y;
+        if (dy < 0 || dy >= H) continue;
+        for (x = 0; x < (int)gm.gmBlackBoxX; x++) {
+            int dx = ox + x;
+            if (dx >= 0 && dx < W) hi[dy * W + dx] = buf[y * bw + x];
+        }
+    }
+    for (sy = -2; sy <= 1; sy++) for (sx = -2; sx <= 1; sx++) {
+        double e = 0;
+        for (y = 0; y < ch; y++) for (x = 0; x < cw; x++) {
+            int i, j, t = 0, by = y * SS + 8 + sy, bx = x * SS + 8 + sx;
+            for (j = 0; j < SS; j++) for (i = 0; i < SS; i++) t += hi[(by + j) * W + bx + i];
+            e += (double)t * t;
+        }
+        if (e > best) { best = e; bsx = sx; bsy = sy; }
+    }
+    for (y = 0; y < ch; y++) for (x = 0; x < cw; x++) {
+        int i, j, t = 0, v, by = y * SS + 8 + bsy, bx = x * SS + 8 + bsx;
+        for (j = 0; j < SS; j++) for (i = 0; i < SS; i++) t += hi[(by + j) * W + bx + i];
+        v = t * 255 / (64 * SS * SS);
+        if (v > 255) v = 255;
+        if (v > dst[y * pitch + x]) dst[y * pitch + x] = (uint8_t)v;
+    }
+    return 1;
+}
+
 /* em の正方形に 1 文字を描き、0..255 のアルファを返す（w×h = em×(em+α)） */
 int glyph_render(uint16_t euc, int em, int cw, int ch, uint8_t *dst, int pitch)
 {
@@ -110,6 +157,8 @@ int glyph_render(uint16_t euc, int em, int cw, int ch, uint8_t *dst, int pitch)
     HFONT f = gdi_font(em, &asc);
     SelectObject(g_dc, f);
     if (wc == 0x3000) return 1;   /* 全角空白 */
+    if (em <= 48 && cw <= 60 && ch <= 60) return glyph_render_ss(wc, em, cw, ch, dst, pitch);
+    SelectObject(g_dc, f);
     n = GetGlyphOutlineW(g_dc, wc, GGO_GRAY8_BITMAP, &gm, sizeof buf, buf, &m);
     if (n == GDI_ERROR || n == 0) return 0;
     bw = (gm.gmBlackBoxX + 3) & ~3;
@@ -163,9 +212,10 @@ static JF *jf_for(void *font)
         j->fill = st->fill; j->outline = st->outline;
         j->em = (j->h * 88 + 50) / 100;
         j->adv = j->em + (j->outline ? 1 : 0);
-        j->cw = j->adv; j->ch = j->h + 1;
+        /* 1 文字の枠：上下左右に 1 画素の空きを付ける（縁の線を描いても隣の文字の画素を拾わない） */
+        j->cw = j->adv + 2; j->ch = j->h + 2;
         j->perrow = PAGE / j->cw;
-        j->perpage = j->perrow * (PAGE / j->ch);
+        j->perpage = j->perrow * (PAGE / j->ch - 1);   /* 最後の 1 行は空け、位置合わせ用の透明文字に使う */
         glog("jf %d %s h=%d em=%d adv=%d perpage=%d", (int)(j - g_jf), nm, j->h, j->em, j->adv, j->perpage);
     }
     if (g_nfcache < 64) { g_fcache[g_nfcache].font = font; g_fcache[g_nfcache].jf = j; g_nfcache++; }
@@ -192,7 +242,7 @@ int font_page_file(const char *base, uint8_t **data, int *n)
         g = pg * j->perpage + k;
         if (g >= g_nglyph) break;
         cx = (k % j->perrow) * j->cw; cy = (k / j->perrow) * j->ch;
-        glyph_render(g_glyph[g], j->em, j->cw, j->ch, alpha + cy * PAGE + cx + (j->outline ? 1 : 0) * 0, PAGE);
+        glyph_render(g_glyph[g], j->em, j->adv, j->h, alpha + (cy + 1) * PAGE + cx + 1, PAGE);
     }
     px = (uint32_t *)(out + 36);
     {
@@ -215,6 +265,13 @@ int font_page_file(const char *base, uint8_t **data, int *n)
             px[y * PAGE + x] = (A << 24) | (r << 16) | (gg << 8) | b;
         }
     }
+#ifdef GJP_TEST
+    {   /* ページ画像を GothicJP\page_<名>.raw（PAGE×PAGE の BGRA）に書き出す */
+        char path[MAX_PATH]; FILE *f; sprintf(path, "%spage_%.7s.raw", gjp_dir(), base);
+        if ((f = fopen(path, "wb")) != 0) { fwrite(out + 36, 1, PAGE * PAGE * 4, f); fclose(f); }
+        { int gi = g_gidx[0xB9EF] - 1; glog("koku gi=%d page=%d cell=%d perrow=%d cw=%d ch=%d", gi, gi / j->perpage, gi % j->perpage, j->perrow, j->cw, j->ch); }
+    }
+#endif
     free(alpha);
     *data = out;
     glog("page %s: font %d page %d", base, fi, pg);
@@ -259,13 +316,35 @@ static int is_break_space(const uint8_t *p, int i, int n)
     return p[i] == 0x20 && i >= 2 && p[i - 1] >= 0xA1 && p[i - 2] >= 0xA1 && i + 1 < n && p[i + 1] >= 0xA1;
 }
 
+/* D3D11 Renderer など、PrintChars を置き換えて文字を拡大して描く描画系につないだときは 1。
+   区間ごとに x をずらすと拡大分だけ重なるので、各区間を行頭から描き、前に透明な文字を並べて位置を合わせる */
+static int g_chained;
+/* 位置合わせ文字は 0xEA〜0xFF（PrintLine は 0x20 以下を空白扱いで飛ばすため、高い番号を使う）。
+   日本語の区間の差し替え番号は 0x21〜0xE9 に収める */
+#define PADC0 0xEA
+static const uint8_t g_padc[] = { 0xFF, 0xFE, 0xFD, 0xFC, 0xFB, 0xFA, 0xF9, 0xF8, 0xF7, 0xF6, 0xF5, 0xF4, 0xF3, 0xF2, 0xF1, 0xF0, 0xEF, 0xEE, 0xED, 0xEC, 0xEB, 0xEA };
+/* 幅 w の位置合わせ文字列を dst に書き、文字数を返す。各文字は「幅＋1」進む。u/v は透明な点 */
+static int pad_make(void *font, int w, float u, float v, uint8_t *dst)
+{
+    uint8_t *fw = FONT_W(font); float *u0 = FONT_UV0(font), *u1 = FONT_UV1(font);
+    int k = 0;
+    while (w > 0 && k < (int)sizeof g_padc) {
+        int a = w > 256 ? 256 : w, c = g_padc[k];
+        fw[c] = (uint8_t)(a - 1);
+        u0[c * 2] = u1[c * 2] = u; u0[c * 2 + 1] = u1[c * 2 + 1] = v;
+        dst[k++] = (uint8_t)c; w -= a;
+    }
+    return k;
+}
+
 /* 文字列を ASCII の区間と日本語の区間に分けて描く。fn(ctx, x, 部分文字列) が元の描画を呼ぶ */
 typedef void (*DrawFn)(void *ctx, int x, ZStr *z);
 static void jp_draw(void *font, JF *j, ZStr *s0, int x, DrawFn fn, void *ctx)
 {
     const uint8_t *p; int n, i, cx;
     static uint8_t bw[256]; static float bu0[512], bu1[512];
-    uint8_t buf[512];
+    uint8_t buf0[32 + 512], *buf = buf0 + 32;
+    static uint8_t ab[32 + 4096];
     static uint8_t fb[4096]; ZStr sf, *s = &sf;
     /* 折り返し印の空白を除く */
     {
@@ -296,7 +375,7 @@ static void jp_draw(void *font, JF *j, ZStr *s0, int x, DrawFn fn, void *ctx)
                 if (pg < 0) pg = gp;
                 if (gp != pg) break;
                 for (q = 0; q < nslot; q++) if (slotc[q] == c) { sl = q; break; }
-                if (sl < 0) { if (nslot >= 223) break; sl = nslot; slotc[nslot++] = c; }
+                if (sl < 0) { if (nslot >= PADC0 - 0x21) break; sl = nslot; slotc[nslot++] = c; }
                 buf[k++] = (uint8_t)(0x21 + sl);
                 i += 2;
             }
@@ -307,14 +386,23 @@ static void jp_draw(void *font, JF *j, ZStr *s0, int x, DrawFn fn, void *ctx)
                 otex = FONT_TEX(font);
                 for (q = 0; q < nslot; q++) {
                     int gi = g_gidx[slotc[q]] - 1, kk = gi % j->perpage, slot = 0x21 + q;
-                    float gx = (float)((kk % j->perrow) * j->cw), gy = (float)((kk / j->perrow) * j->ch);
+                    float gx = (float)((kk % j->perrow) * j->cw + 1), gy = (float)((kk / j->perrow) * j->ch + 1);
                     fw[slot] = (uint8_t)j->adv;
                     u0[slot * 2] = gx / PAGE; u0[slot * 2 + 1] = gy / PAGE;
-                    u1[slot * 2] = (gx + j->adv - 1) / PAGE; u1[slot * 2 + 1] = (gy + FONT_H(font) + 1) / PAGE;
+                    u1[slot * 2] = (gx + j->adv) / PAGE; u1[slot * 2 + 1] = (gy + j->h) / PAGE;   /* 画素と 1 対 1 */
                 }
                 FONT_TEX(font) = tex;
-                z.ptr = (char *)buf; z.len = k;
-                fn(ctx, cx, &z);
+                if (g_chained) {
+                    int row = PAGE / j->ch - 1, np;
+                    uint8_t pb[32];
+                    np = pad_make(font, cx - x, 0.5f / PAGE, (row * j->ch + j->ch / 2) / (float)PAGE, pb);
+                    memcpy(buf - np, pb, np);
+                    z.ptr = (char *)(buf - np); z.len = k + np;
+                    fn(ctx, x, &z);
+                } else {
+                    z.ptr = (char *)buf; z.len = k;
+                    fn(ctx, cx, &z);
+                }
                 FONT_TEX(font) = otex;
                 memcpy(fw, bw, 256); memcpy(u0, bu0, sizeof bu0); memcpy(u1, bu1, sizeof bu1);
             }
@@ -327,8 +415,20 @@ static void jp_draw(void *font, JF *j, ZStr *s0, int x, DrawFn fn, void *ctx)
                 if (c > 0x20) w += fw[c] + 1; else if (c == 0x20) w += fw[0x20];
                 i++;
             }
-            z.ptr = (char *)(p + st); z.len = i - st;
-            fn(ctx, cx, &z);
+            if (g_chained && cx != x) {
+                /* 透明な点として空白（0x20）の画像の位置を使う */
+                float *u0 = FONT_UV0(font), *u1 = FONT_UV1(font);
+                int np;
+                memcpy(bw, fw, 256); memcpy(bu0, u0, sizeof bu0); memcpy(bu1, u1, sizeof bu1);
+                np = pad_make(font, cx - x, (u0[0x40] + u1[0x40]) / 2, (u0[0x41] + u1[0x41]) / 2, ab);
+                memcpy(ab + np, p + st, i - st);
+                z.ptr = (char *)ab; z.len = np + i - st;
+                fn(ctx, x, &z);
+                memcpy(fw, bw, 256); memcpy(u0, bu0, sizeof bu0); memcpy(u1, bu1, sizeof bu1);
+            } else {
+                z.ptr = (char *)(p + st); z.len = i - st;
+                fn(ctx, cx, &z);
+            }
             cx += w;
         }
     }
@@ -421,9 +521,52 @@ static __declspec(naked) void hk_PrintLine(void)
     }
 }
 
+static int __fastcall hk_GetFontX(void *font, void *edx, ZStr *s);
+/* D3D11 Renderer（GD3D11）などは起動後に PrintChars の入口を自分の jmp で上書きする。
+   見つけたら、その飛び先を「元の関数」として呼ぶようにし、こちらの jmp を書き戻す */
+static void rehook(uint32_t a, void *fn, void **orig, const char *name)
+{
+    uint8_t *p = (uint8_t *)a, j[5]; uint32_t mine, t;
+    if (!a || !*orig) return;
+    mine = (uint32_t)fn - (a + 5);
+    if (p[0] == 0xE9 && *(uint32_t *)(p + 1) == mine) return;
+    if (p[0] != 0xE9) { static int warned; if (!warned++) glog("rehook %s: %02x %02x %02x (not jmp)", name, p[0], p[1], p[2]); return; }
+    t = a + 5 + *(int32_t *)(p + 1);
+    *orig = (void *)t;
+    if (fn == (void *)hk_PrintChars) g_chained = 1;
+    j[0] = 0xE9; *(uint32_t *)(j + 1) = mine;
+    gjp_wr(a, j, 5);
+    glog("rehook %s: chained to %08x", name, t);
+}
+void font_recheck(void)
+{
+    rehook(A_PRINTCHARS, hk_PrintChars, (void **)&o_PrintChars, "PrintChars");
+    rehook(A_GETFONTX, hk_GetFontX, (void **)&o_GetFontX, "GetFontX");
+    rehook(A_PRINTLINE, hk_PrintLine, &o_PrintLine, "PrintLine");
+}
+
+/* D3D11 Renderer は文字を「swimBar の幅 / 180」倍に拡大して描く（最初に読めた値を使い続ける）。
+   幅も同じ倍率で返さないと、折り返しと中央寄せが拡大前の幅で決まり、行の右が枠で切れる */
+static float text_scale(void)
+{
+    static int saved = -1;
+    if (!g_chained) return 1.0f;
+    if (saved < 0 && A_OGAME) {
+        __try {
+            uint8_t *g = *(uint8_t **)A_OGAME, *bar;
+            if (g && (bar = *(uint8_t **)(g + 0x90)) != 0) {
+                int px = *(int *)(bar + 0x5c);   /* zCView::psizex */
+                if (px > 0 && px < 10000) { saved = px; glog("text scale %d/180", px); }
+            }
+        } __except (1) { saved = 180; }
+    }
+    return saved > 0 ? saved / 180.0f : 1.0f;
+}
+
 static int __fastcall hk_GetFontX(void *font, void *edx, ZStr *s)
 {
     const uint8_t *p; int w = 0, i, n; JF *j = 0; uint8_t *fw;
+    font_recheck();
     if (!s || !s->ptr) return 0;
     p = (const uint8_t *)s->ptr; n = (int)strlen(s->ptr);
     fw = FONT_W(font);
@@ -437,6 +580,7 @@ static int __fastcall hk_GetFontX(void *font, void *edx, ZStr *s)
             i++;
         }
     }
+    if (g_chained) { float k = text_scale(); if (k != 1.0f) w = (int)(w * k + 0.5f); }
     return w;
 }
 

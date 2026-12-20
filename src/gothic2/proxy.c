@@ -1,39 +1,20 @@
-/* winmm.dll の代理: システムの winmm.dll（SysWOW64）の全関数を中継する（tools/gen_proxy.py で生成） */
+/* wsock32.dll の代理: システムの wsock32.dll（SysWOW64）の全関数を中継する（tools/gen_proxy.py で生成） */
 #include <windows.h>
 
 #define FUNCS(X) \
-    X(CloseDriver) X(DefDriverProc) X(DriverCallback) X(DrvGetModuleHandle) X(GetDriverModuleHandle) X(NotifyCallbackData) \
-    X(OpenDriver) X(PlaySound) X(PlaySoundA) X(PlaySoundW) X(SendDriverMessage) X(WOW32DriverCallback) \
-    X(WOW32ResolveMultiMediaHandle) X(WOWAppExit) X(aux32Message) X(auxGetDevCapsA) X(auxGetDevCapsW) X(auxGetNumDevs) \
-    X(auxGetVolume) X(auxOutMessage) X(auxSetVolume) X(joy32Message) X(joyConfigChanged) X(joyGetDevCapsA) \
-    X(joyGetDevCapsW) X(joyGetNumDevs) X(joyGetPos) X(joyGetPosEx) X(joyGetThreshold) X(joyReleaseCapture) \
-    X(joySetCapture) X(joySetThreshold) X(mci32Message) X(mciDriverNotify) X(mciDriverYield) X(mciExecute) \
-    X(mciFreeCommandResource) X(mciGetCreatorTask) X(mciGetDeviceIDA) X(mciGetDeviceIDFromElementIDA) X(mciGetDeviceIDFromElementIDW) X(mciGetDeviceIDW) \
-    X(mciGetDriverData) X(mciGetErrorStringA) X(mciGetErrorStringW) X(mciGetYieldProc) X(mciLoadCommandResource) X(mciSendCommandA) \
-    X(mciSendCommandW) X(mciSendStringA) X(mciSendStringW) X(mciSetDriverData) X(mciSetYieldProc) X(mid32Message) \
-    X(midiConnect) X(midiDisconnect) X(midiInAddBuffer) X(midiInClose) X(midiInGetDevCapsA) X(midiInGetDevCapsW) \
-    X(midiInGetErrorTextA) X(midiInGetErrorTextW) X(midiInGetID) X(midiInGetNumDevs) X(midiInMessage) X(midiInOpen) \
-    X(midiInPrepareHeader) X(midiInReset) X(midiInStart) X(midiInStop) X(midiInUnprepareHeader) X(midiOutCacheDrumPatches) \
-    X(midiOutCachePatches) X(midiOutClose) X(midiOutGetDevCapsA) X(midiOutGetDevCapsW) X(midiOutGetErrorTextA) X(midiOutGetErrorTextW) \
-    X(midiOutGetID) X(midiOutGetNumDevs) X(midiOutGetVolume) X(midiOutLongMsg) X(midiOutMessage) X(midiOutOpen) \
-    X(midiOutPrepareHeader) X(midiOutReset) X(midiOutSetVolume) X(midiOutShortMsg) X(midiOutUnprepareHeader) X(midiStreamClose) \
-    X(midiStreamOpen) X(midiStreamOut) X(midiStreamPause) X(midiStreamPosition) X(midiStreamProperty) X(midiStreamRestart) \
-    X(midiStreamStop) X(mixerClose) X(mixerGetControlDetailsA) X(mixerGetControlDetailsW) X(mixerGetDevCapsA) X(mixerGetDevCapsW) \
-    X(mixerGetID) X(mixerGetLineControlsA) X(mixerGetLineControlsW) X(mixerGetLineInfoA) X(mixerGetLineInfoW) X(mixerGetNumDevs) \
-    X(mixerMessage) X(mixerOpen) X(mixerSetControlDetails) X(mmDrvInstall) X(mmGetCurrentTask) X(mmTaskBlock) \
-    X(mmTaskCreate) X(mmTaskSignal) X(mmTaskYield) X(mmioAdvance) X(mmioAscend) X(mmioClose) \
-    X(mmioCreateChunk) X(mmioDescend) X(mmioFlush) X(mmioGetInfo) X(mmioInstallIOProcA) X(mmioInstallIOProcW) \
-    X(mmioOpenA) X(mmioOpenW) X(mmioRead) X(mmioRenameA) X(mmioRenameW) X(mmioSeek) \
-    X(mmioSendMessage) X(mmioSetBuffer) X(mmioSetInfo) X(mmioStringToFOURCCA) X(mmioStringToFOURCCW) X(mmioWrite) \
-    X(mmsystemGetVersion) X(mod32Message) X(mxd32Message) X(sndPlaySoundA) X(sndPlaySoundW) X(tid32Message) \
-    X(timeBeginPeriod) X(timeEndPeriod) X(timeGetDevCaps) X(timeGetSystemTime) X(timeGetTime) X(timeKillEvent) \
-    X(timeSetEvent) X(waveInAddBuffer) X(waveInClose) X(waveInGetDevCapsA) X(waveInGetDevCapsW) X(waveInGetErrorTextA) \
-    X(waveInGetErrorTextW) X(waveInGetID) X(waveInGetNumDevs) X(waveInGetPosition) X(waveInMessage) X(waveInOpen) \
-    X(waveInPrepareHeader) X(waveInReset) X(waveInStart) X(waveInStop) X(waveInUnprepareHeader) X(waveOutBreakLoop) \
-    X(waveOutClose) X(waveOutGetDevCapsA) X(waveOutGetDevCapsW) X(waveOutGetErrorTextA) X(waveOutGetErrorTextW) X(waveOutGetID) \
-    X(waveOutGetNumDevs) X(waveOutGetPitch) X(waveOutGetPlaybackRate) X(waveOutGetPosition) X(waveOutGetVolume) X(waveOutMessage) \
-    X(waveOutOpen) X(waveOutPause) X(waveOutPrepareHeader) X(waveOutReset) X(waveOutRestart) X(waveOutSetPitch) \
-    X(waveOutSetPlaybackRate) X(waveOutSetVolume) X(waveOutUnprepareHeader) X(waveOutWrite) X(wid32Message) X(wod32Message)
+    X(AcceptEx) X(EnumProtocolsA) X(EnumProtocolsW) X(GetAcceptExSockaddrs) X(GetAddressByNameA) X(GetAddressByNameW) \
+    X(GetNameByTypeA) X(GetNameByTypeW) X(GetServiceA) X(GetServiceW) X(GetTypeByNameA) X(GetTypeByNameW) \
+    X(MigrateWinsockConfiguration) X(NPLoadNameSpaces) X(SetServiceA) X(SetServiceW) X(TransmitFile) X(WEP) \
+    X(WSAAsyncGetHostByAddr) X(WSAAsyncGetHostByName) X(WSAAsyncGetProtoByName) X(WSAAsyncGetProtoByNumber) X(WSAAsyncGetServByName) X(WSAAsyncGetServByPort) \
+    X(WSAAsyncSelect) X(WSACancelAsyncRequest) X(WSACancelBlockingCall) X(WSACleanup) X(WSAGetLastError) X(WSAIsBlocking) \
+    X(WSARecvEx) X(WSASetBlockingHook) X(WSASetLastError) X(WSAStartup) X(WSAUnhookBlockingHook) X(WSApSetPostRoutine) \
+    X(__WSAFDIsSet) X(accept) X(bind) X(closesocket) X(connect) X(dn_expand) \
+    X(gethostbyaddr) X(gethostbyname) X(gethostname) X(getnetbyname) X(getpeername) X(getprotobyname) \
+    X(getprotobynumber) X(getservbyname) X(getservbyport) X(getsockname) X(getsockopt) X(htonl) \
+    X(htons) X(inet_addr) X(inet_network) X(inet_ntoa) X(ioctlsocket) X(listen) \
+    X(ntohl) X(ntohs) X(rcmd) X(recv) X(recvfrom) X(rexec) \
+    X(rresvport) X(s_perror) X(select) X(send) X(sendto) X(sethostname) \
+    X(setsockopt) X(shutdown) X(socket)
 
 #define DECL(n) void *pf_##n;
 FUNCS(DECL)
@@ -44,7 +25,7 @@ void proxy_init(void)
 {
     char path[MAX_PATH];
     UINT n = GetSystemDirectoryA(path, MAX_PATH);
-    lstrcpyA(path + n, "\\winmm.dll");
+    lstrcpyA(path + n, "\\wsock32.dll");
     g_real = LoadLibraryA(path);
     if (!g_real) return;
 #define LOAD(n) pf_##n = (void*)GetProcAddress(g_real, #n);
