@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ゴシック 3 日本語化パッチ — ゴシック シリーズ 日本語化プロジェクト</title>
+<meta name="description" content="Steam 版 ゴシック 3（Gothic 3 Classic）を日本語で遊べるようにする、非公式のファンメイドパッチ。">
+<meta property="og:type" content="article">
+<meta property="og:title" content="ゴシック 3 日本語化パッチ">
+<meta property="og:description" content="Steam 版 ゴシック 3（Gothic 3 Classic）を日本語で遊べるようにする、非公式のファンメイドパッチ。">
+<meta property="og:url" content="https://higesho.github.io/gothic-ja/gothic3/">
+<meta property="og:image" content="https://higesho.github.io/gothic-ja/gothic3/img/title.jpg">
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<header class="jpn" id="jpn"><div class="jpn-band"><a class="jpn-home" href="https://higesho.github.io/ja/">日本語化プロジェクト</a></div></header>
+<script src="https://higesho.github.io/ja/nav.js"></script>
+
+<main class="band">
+<section class="hero">
+<p class="sub">Gothic 3</p>
+<h1>ゴシック 3 日本語化パッチ</h1>
+<p class="tag">Steam 版の「Gothic 3」（Gothic 3 Classic）を日本語で遊べるようにする、非公式のファンメイドパッチです。
+メニュー、会話の字幕と選択肢、任務の記録、品物の名前と説明、本や手紙、ヒントを日本語にしています。
+Community Patch 1.6（Steam の通常版）と、Steam のベータで選べる 1.75（Enhanced Edition）の両方で動きます。
+ゲームのフォルダにファイルを置くだけで日本語になり、消せば英語に戻ります。</p>
+<p><a class="dl" href="https://github.com/higesho/gothic-ja/releases/tag/gothic3-v1.0">ダウンロード（GitHub）</a></p>
+</section>
+
+<div class="text">
+<h2>どんなゲーム？</h2>
+<p>ゴシック 3 は、2006年に Piranha Bytes が発表した 3D のロールプレイングゲームで、ゴシック II の続編です。
+シリーズで初めて、区切りのない一続きの広い大陸を歩き回れるようになりました。</p>
+<p>竜を倒してコリニス島を出た主人公と仲間たちは、船で大陸ミルタナにたどり着きます。
+しかしミルタナはオークに征服され、人間の王ロバールは首都ヴェンガードに追い詰められていました。
+南の砂漠ヴァラントにはベリアルを崇めるハシシンが、北の雪国ノルドマーには古くからの氏族が暮らしています。</p>
+<p>反乱軍とともにオークと戦うか、オークに仕えて傭兵となるか、ハシシンや遊牧民、魔導師に力を貸すか。
+誰の味方をするかで町の評判が変わり、物語の結末も変わっていきます。</p>
+</div>
+
+<h2>画面</h2>
+<div class="shots">
+  <figure><img src="img/title.jpg" alt="タイトル画面のメニュー" loading="lazy"><figcaption>タイトル（1.75）</figcaption></figure>
+  <figure><img src="img/hint.jpg" alt="最初のヒントの画面" loading="lazy"><figcaption>ヒント</figcaption></figure>
+  <figure><img src="img/inventory.jpg" alt="能力値と持ち物の画面" loading="lazy"><figcaption>能力値と持ち物</figcaption></figure>
+  <figure><img src="img/quest.jpg" alt="任務と評判の画面" loading="lazy"><figcaption>任務と評判</figcaption></figure>
+  <figure><img src="img/documents.jpg" alt="書類の画面とヒント" loading="lazy"><figcaption>書類</figcaption></figure>
+  <figure><img src="img/options.jpg" alt="オーディオの設定画面" loading="lazy"><figcaption>オーディオの設定（字幕）</figcaption></figure>
+</div>
+
+<div class="text">
+<h2>入れ方</h2>
+<ol>
+<li>ダウンロードした <code>Gothic3_JP.zip</code> を展開します。</li>
+<li>中の <code>winmm.dll</code> と <code>Gothic3_JP</code> フォルダを、ゲームのフォルダ（<code>Gothic3.exe</code> があるフォルダ）にコピーします。Steam のライブラリで Gothic 3 を右クリックし、「管理」→「ローカルファイルを閲覧」を選ぶと、ゲームのフォルダが開きます。</li>
+<li>いつもどおり Steam から起動します。</li>
+</ol>
+<p>ゲームのファイルは書き換えません。</p>
+
+<h2>外し方</h2>
+<p>ゲームのフォルダから <code>winmm.dll</code> と <code>Gothic3_JP</code> フォルダを消します。英語に戻ります。
+セーブデータは英語版と共通です。</p>
+
+<h2>遊ぶときの注意</h2>
+<ul>
+<li>声は英語のままで、字幕を日本語で出します。字幕が出ないときは、「オプション」→「オーディオ」の「字幕」を「オン」にしてください。</li>
+<li>Community Patch 1.6（Steam の通常版）と 1.75（Steam のベータ「cpt_1.75_testbranch」、Enhanced Edition）の両方で動きます。1.75 で増えた台詞や説明文も訳してあります。</li>
+<li>オープニングとエンディングのムービーには台詞がないため、字幕はありません。</li>
+<li>訳文は <code>Gothic3_JP\text.tsv</code>（UTF-8 のテキスト）にあります。「ID＜タブ＞訳文＜タブ＞原文」の形で、自由に直せます。次の起動から反映されます。同じ ID の行が 2 つあるものは、1.6 と 1.75 で原文が違う行です。</li>
+<li>タイトルのロゴ、版の表示、著作権表示、解像度やスピーカー設定の値は英語のままです。</li>
+<li>確かめたのは Steam 版（Community Patch 1.6 と 1.75.14）です。パッチはゲームの中の必要な場所を起動のたびに名前で探すので、GOG 版など同じ系統の版でも動く見込みがあります。見つからない場合は英語のまま起動します。</li>
+<li>MOD と一緒に使うと、MOD で足された台詞は英語のままになります。</li>
+</ul>
+
+<h2>更新の記録</h2>
+<ul>
+<li>v1.0（2026-12-20）: 最初の公開。</li>
+</ul>
+
+<h2>ご意見・誤訳の報告</h2>
+<p>誤訳や不自然な訳に気づいたら、<a href="https://github.com/higesho/gothic-ja/issues">GitHub の Issues</a> で教えてください。</p>
+
+<h2>クレジット</h2>
+<ul>
+<li>このパッチの使用は自己責任でお願いします。</li>
+<li>文字の表示には BIZ UD明朝（Copyright 2022 The BIZ UDMincho Project Authors、SIL Open Font License 1.1）を使っています。</li>
+<li>配布物に原作のプログラムやデータは入っていません。</li>
+</ul>
+</div>
+</main>
+
+<footer class="foot"><div class="band">
+  <p>非公式のファン翻訳です。開発元・販売元とは関係ありません。</p>
+  <p>Gothic 3 の権利は THQ Nordic にあります。ゲームの画像・文章の権利は原作の権利者にあります。</p>
+</div></footer>
+</body>
+</html>
