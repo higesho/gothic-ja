@@ -21,7 +21,7 @@ static DrawTextW_t o_DrawTextW;
 static int is_cjk(WCHAR c) { return (c >= 0x3000 && c <= 0x9FFF) || (c >= 0xF900 && c <= 0xFAFF) || (c >= 0xFF00 && c <= 0xFFEF); }
 static int no_start(WCHAR c) { return c && wcschr(L"、。，．・：；？！ー）」』】〕〉》…‥ぁぃぅぇぉっゃゅょゎァィゥェォッャュョヮヵヶ々～,.!?:;)]}", c) != 0; }
 static int no_end(WCHAR c) { return c && wcschr(L"「『（【〔〈《([{", c) != 0; }
-static int is_word(WCHAR c) { return (c >= L'0' && c <= L'9') || (c >= L'A' && c <= L'Z') || (c >= L'a' && c <= L'z') || c == L'\'' || c == L'$' || c == L'(' || c == L')' || (c >= 0xC0 && c < 0x250); }
+static int is_word(WCHAR c) { return (c >= L'0' && c <= L'9') || (c >= L'A' && c <= L'Z') || (c >= L'a' && c <= L'z') || c == L'\'' || c == L'$' || c == L'<' || c == L'>' || c == L'(' || c == L')' || (c >= 0xC0 && c < 0x250); }
 
 /* ---- 覚えておく表 ---- */
 typedef struct WEnt { struct WEnt *next; uint32_t h; void *font; int w; WCHAR *src; WCHAR *dst; } WEnt;
@@ -92,18 +92,54 @@ static WCHAR *do_wrap(void *font, const WCHAR *s, int n, int W)
     return o;
 }
 
+
+/* 空白で右寄せしている行（ロード画面の「12:54        (日付 - 時刻)」）は、
+ * ゲームが元のフォントの空白幅で数を決めているので、日本語フォントでははみ出す。
+ * 6 個以上続く空白を、実際のフォントで測った幅に合う数に詰め直す。 */
+static WCHAR *do_pad(void *font, const WCHAR *s, int n, int W)
+{
+    HDC dc = ((GetDC_t)(*(void ***)font)[8])(font);
+    WCHAR *o = (WCHAR *)malloc((n + 1) * sizeof(WCHAR));
+    int i = 0, on = 0, sp = cw(dc, L' ');
+    if (sp <= 0) sp = 1;
+    while (i < n) {
+        int ls = i, le, a, b, k;
+        while (i < n && s[i] != L'\n') i++;
+        le = i;   /* [ls, le) が 1 行 */
+        for (a = ls; a < le && !(s[a] == L' ' && a + 5 < le && !wcsncmp(s + a, L"      ", 6)); a++) ;
+        if (a < le) {
+            SIZE p1, p2;
+            for (b = a; b < le && s[b] == L' '; b++) ;
+            GetTextExtentPoint32W(dc, s + ls, a - ls, &p1);
+            GetTextExtentPoint32W(dc, s + b, le - b, &p2);
+            k = (W - p1.cx - p2.cx) / sp - 1;
+            if (k < 1) k = 1;
+            if (k > b - a) k = b - a;
+            memcpy(o + on, s + ls, (a - ls) * sizeof(WCHAR)); on += a - ls;
+            while (k-- > 0) o[on++] = L' ';
+            memcpy(o + on, s + b, (le - b) * sizeof(WCHAR)); on += le - b;
+        } else {
+            memcpy(o + on, s + ls, (le - ls) * sizeof(WCHAR)); on += le - ls;
+        }
+        if (i < n) o[on++] = s[i++];
+    }
+    o[on] = 0;
+    return o;
+}
+
 static const WCHAR *wrap_get(void *font, const WCHAR *s, int n, int W)
 {
-    uint32_t h = whash(s, n) ^ (uint32_t)W * 2654435761u ^ (uint32_t)(uintptr_t)font;
+    int pad = W < 0; if (pad) W = -W;
+    uint32_t h = whash(s, n) ^ (uint32_t)(pad ? -W : W) * 2654435761u ^ (uint32_t)(uintptr_t)font;
     WEnt *e; const WCHAR *r = 0;
     EnterCriticalSection(&g_wcs);
     for (e = g_wtab[h % WNB]; e; e = e->next)
-        if (e->h == h && e->font == font && e->w == W && !wcsncmp(e->src, s, n) && !e->src[n]) { r = e->dst; break; }
+        if (e->h == h && e->font == font && e->w == (pad ? -W : W) && !wcsncmp(e->src, s, n) && !e->src[n]) { r = e->dst; break; }
     if (!r) {
         e = (WEnt *)malloc(sizeof(WEnt));
-        e->h = h; e->font = font; e->w = W;
+        e->h = h; e->font = font; e->w = pad ? -W : W;
         e->src = (WCHAR *)malloc((n + 1) * sizeof(WCHAR)); memcpy(e->src, s, n * sizeof(WCHAR)); e->src[n] = 0;
-        e->dst = do_wrap(font, s, n, W);
+        e->dst = pad ? do_pad(font, s, n, W) : do_wrap(font, s, n, W);
         e->next = g_wtab[h % WNB]; g_wtab[h % WNB] = e;
         r = e->dst;
     }
@@ -114,9 +150,9 @@ static const WCHAR *wrap_get(void *font, const WCHAR *s, int n, int W)
 static INT WINAPI h_DrawTextW(void *self, void *spr, LPCWSTR s, INT n, LPRECT r, DWORD fmt, DWORD col)
 {
 #ifdef G3JP_TEST
-    if (s && !wcsncmp(s, L"\x7d4c\x9a13", 2)) {   /* 経験 */
+    if (s && (!wcsncmp(s, L"\x7d4c\x9a13", 2) || (n < 0 && wcsstr(s, L"/12/")) || (n > 0 && n < 200 && s[0] == L'('))) {   /* 経験 / セーブの日付 */
         static int cnt; char b8[256];
-        if (cnt++ < 12) {
+        if (cnt++ < 40) {
             { int k = WideCharToMultiByte(CP_UTF8, 0, s, n, b8, sizeof b8 - 1, 0, 0); b8[k > 0 ? (n < 0 ? k - 1 : k) : 0] = 0; }
             glog("DT font=%p n=%d fmt=%x col=%08x r=%d,%d,%d,%d [%s] last=%04x", self, n, fmt, col,
                  r ? r->left : 0, r ? r->top : 0, r ? r->right : 0, r ? r->bottom : 0, b8, n > 0 ? s[n - 1] : 0);
@@ -128,6 +164,13 @@ static INT WINAPI h_DrawTextW(void *self, void *spr, LPCWSTR s, INT n, LPRECT r,
         int W = r->right - r->left;
         for (i = 0; i < len; i++) if (is_cjk(s[i])) { cj = 1; break; }
         if (cj && W > 8) return o_DrawTextW(self, spr, wrap_get(self, s, len, W), -1, r, fmt, col);
+    }
+    if (s && r && !(fmt & DT_CALCRECT)) {
+        int len = n < 0 ? (int)wcslen(s) : n;
+        if (n < 0 && len > 6 && len < 1024 && wcsstr(s, L"      ")) {
+            int W = r->right - r->left;
+            if (W > 8) return o_DrawTextW(self, spr, wrap_get(self, s, len, -W), -1, r, fmt, col);
+        }
     }
     return o_DrawTextW(self, spr, s, n, r, fmt, col);
 }
