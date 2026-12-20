@@ -13,7 +13,7 @@ Steam で販売されている版を対象にしています。
 |---|---|---|
 | ゴシック（Gothic） | 公開中 | [Gothic_JP.zip](https://github.com/higesho/gothic-ja/releases/tag/gothic1-v1.1) |
 | ゴシック II（Gothic II: Gold Edition） | 公開中 | [Gothic2_JP.zip](https://github.com/higesho/gothic-ja/releases/tag/gothic2-v1.1) |
-| ゴシック 3（Gothic 3） | 公開中 | [Gothic3_JP.zip](https://github.com/higesho/gothic-ja/releases/tag/gothic3-v1.0) |
+| ゴシック 3（Gothic 3） | 公開中 | [Gothic3_JP.zip](https://github.com/higesho/gothic-ja/releases/tag/gothic3-v1.1) |
 | ゴシック 3 フォーセイクン・ゴッズ（Gothic 3: Forsaken Gods Enhanced Edition） | 公開中 | [Gothic3FG_JP.zip](https://github.com/higesho/gothic-ja/releases/tag/gothic3fg-v1.0) |
 
 入れ方と外し方は、サイトの各作品のページをご覧ください。
