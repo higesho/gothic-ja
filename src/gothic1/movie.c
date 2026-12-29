@@ -159,6 +159,7 @@ static int __stdcall hk_SetSoundSys(void *open, unsigned long param)
     return o_SetSoundSys(open, param);
 }
 
+static uint8_t *g_ysave, *g_csave; static void *g_ydest; static int g_yx, g_yy, g_yw, g_yh, g_ypitch, g_yhh;
 static void *__stdcall hk_BinkOpen(const char *name, unsigned flags)
 {
     void *r;
@@ -176,7 +177,7 @@ static void *__stdcall hk_BinkOpen(const char *name, unsigned flags)
         strncpy(nm, b ? b + 1 : name, sizeof nm - 1); nm[sizeof nm - 1] = 0;
         e = strrchr(nm, '.'); if (e) *e = 0;
         _strupr(nm);
-        g_bink = r; g_cur = 0; g_shown = -1; g_save = 0; g_tidx = -1;
+        g_bink = r; g_cur = 0; g_shown = -1; g_save = 0; g_tidx = -1; free(g_ysave); free(g_csave); g_ysave = g_csave = 0;
         for (i = 0; i < g_nmv; i++) if (!strcmp(g_mv[i].name, nm)) g_cur = &g_mv[i];
         glog("BinkOpen %s -> %p %ux%u subs %d", nm, r, ((uint32_t *)r)[0], ((uint32_t *)r)[1], g_cur ? g_cur->n : 0);
     }
@@ -215,6 +216,59 @@ static void test_dump(void *bink, void *dest, int pitch, unsigned x, unsigned y,
 }
 #endif
 
+/* YV12（種類 15）：D3D11 Renderer が使う。Y 面の後に V 面・U 面（各 pitch/2 × h/2）が続く。
+   Y に文字を描き、文字の下の色差を 128（無彩色）に寄せる。前のフレームの字幕は書き戻す */
+static void yv12_restore(void)
+{
+    int r, cw, ch, cx, cy; uint8_t *cb;
+    if (!g_ysave) return;
+    for (r = 0; r < g_yh; r++) memcpy((uint8_t *)g_ydest + (g_yy + r) * g_ypitch + g_yx, g_ysave + r * g_yw, g_yw);
+    cx = g_yx / 2; cy = g_yy / 2; cw = (g_yw + 1) / 2 + 1; ch = (g_yh + 1) / 2 + 1;
+    cb = (uint8_t *)g_ydest + g_ypitch * g_yhh;
+    for (r = 0; r < ch; r++) {
+        memcpy(cb + (cy + r) * (g_ypitch / 2) + cx, g_csave + r * cw, cw);
+        memcpy(cb + (g_ypitch / 2) * (g_yhh / 2) + (cy + r) * (g_ypitch / 2) + cx, g_csave + (ch + r) * cw, cw);
+    }
+    free(g_ysave); free(g_csave); g_ysave = g_csave = 0;
+}
+static void yv12_draw(void *dest, int pitch, unsigned hh, int ox, int oy, int W, int H)
+{
+    int r, c, cw, ch, cx, cy, w = g_tw, h = g_th; uint8_t *yb = (uint8_t *)dest, *ub, *vb;
+    if (ox + w > W) w = W - ox;
+    if (oy + h > H) h = H - oy;
+    if (w <= 0 || h <= 0) return;
+    g_ydest = dest; g_yx = ox & ~1; g_yy = oy & ~1; g_yw = w + (ox & 1); g_yh = h + (oy & 1); g_ypitch = pitch; g_yhh = hh;
+    if (g_yx + g_yw > W) g_yw = W - g_yx;
+    if (g_yy + g_yh > H) g_yh = H - g_yy;
+    cx = g_yx / 2; cy = g_yy / 2; cw = (g_yw + 1) / 2 + 1; ch = (g_yh + 1) / 2 + 1;
+    if (cx + cw > pitch / 2) cw = pitch / 2 - cx;
+    if (cy + ch > (int)hh / 2) ch = hh / 2 - cy;
+    g_ysave = (uint8_t *)malloc(g_yw * g_yh); g_csave = (uint8_t *)malloc(cw * ch * 2);
+    for (r = 0; r < g_yh; r++) memcpy(g_ysave + r * g_yw, yb + (g_yy + r) * pitch + g_yx, g_yw);
+    vb = yb + pitch * hh; ub = vb + (pitch / 2) * (hh / 2);
+    for (r = 0; r < ch; r++) {
+        memcpy(g_csave + r * cw, vb + (cy + r) * (pitch / 2) + cx, cw);
+        memcpy(g_csave + (ch + r) * cw, ub + (cy + r) * (pitch / 2) + cx, cw);
+    }
+    for (r = 0; r < h; r++) {
+        uint8_t *row = yb + (oy + r) * pitch + ox;
+        for (c = 0; c < w; c++) {
+            int a = g_txt[r * g_tw + c], o = g_out[r * g_tw + c], v = row[c];
+            if (o) { int k = o * 3 / 4; v = (v * (255 - k) + 16 * k) / 255; }
+            if (a) v = (v * (255 - a) + 235 * a) / 255;
+            row[c] = (uint8_t)v;
+            if (a || o) {
+                int m = a > o ? a : o;
+                uint8_t *pu = ub + ((oy + r) / 2) * (pitch / 2) + (ox + c) / 2, *pv = vb + ((oy + r) / 2) * (pitch / 2) + (ox + c) / 2;
+                *pu = (uint8_t)((*pu * (255 - m) + 128 * m) / 255);
+                *pv = (uint8_t)((*pv * (255 - m) + 128 * m) / 255);
+            }
+        }
+    }
+    /* 保存した色差の大きさを restore と揃える */
+    if (cw != (g_yw + 1) / 2 + 1 || ch != (g_yh + 1) / 2 + 1) { free(g_ysave); free(g_csave); g_ysave = g_csave = 0; }
+}
+
 static int __stdcall hk_Copy(void *bink, void *dest, int pitch, unsigned h, unsigned x, unsigned y, unsigned flags)
 {
     int r, i, ms, bpp, W, H, fs, ox, oy, yy, xx, base;
@@ -223,6 +277,21 @@ static int __stdcall hk_Copy(void *bink, void *dest, int pitch, unsigned h, unsi
     if (bink != g_bink || !g_cur || !dest) return o_Copy(bink, dest, pitch, h, x, y, flags);
     bpp = bpp_of(flags);
     if (logged != flags) { logged = flags; glog("BinkCopyToBuffer pitch %d h %u at %u,%u flags %x", pitch, h, x, y, flags); }
+    if ((flags & 15) == 15 && x == 0 && y == 0) {
+        if (g_ysave && g_ydest == dest && g_ypitch == pitch) yv12_restore(); else { free(g_ysave); free(g_csave); g_ysave = g_csave = 0; }
+        r = o_Copy(bink, dest, pitch, h, x, y, flags);
+        ms = cur_ms(bink);
+        for (i = 0; i < g_cur->n; i++) if (ms >= g_cur->subs[i].t0 && ms < g_cur->subs[i].t1) { s = &g_cur->subs[i]; break; }
+        if (s) {
+            W = ((uint32_t *)bink)[0]; H = ((uint32_t *)bink)[1];
+            fs = H * 20 / 360; if (fs < 14) fs = 14;
+            if (g_tidx != i) { make_text(s->text, fs, W - fs); g_tidx = i; }
+            ox = (W - g_tw) / 2; if (ox < 0) ox = 0;
+            oy = H - g_th - fs / 2; if (oy < 0) oy = 0;
+            yv12_draw(dest, pitch, h, ox, oy, W, H);
+        }
+        return r;
+    }
     if (!bpp) return o_Copy(bink, dest, pitch, h, x, y, flags);
     if (g_save && g_sdest == dest && g_spitch == pitch) restore_band(); else { free(g_save); g_save = 0; }
     r = o_Copy(bink, dest, pitch, h, x, y, flags);
@@ -258,8 +327,25 @@ out:
 
 static void __stdcall hk_Close(void *bink)
 {
-    if (bink == g_bink) { g_bink = 0; g_cur = 0; free(g_save); g_save = 0; }
+    if (bink == g_bink) { g_bink = 0; g_cur = 0; free(g_save); g_save = 0; free(g_ysave); free(g_csave); g_ysave = g_csave = 0; }
     o_Close(bink);
+}
+
+/* D3D11 Renderer（GD3D11）は動画を自前で流し、binkw32 の関数を GetProcAddress で取る。
+   binkw32.dll のエクスポート表もこちらの関数に向け、そちらの再生にも字幕を付ける */
+static void eat_patch(HMODULE m, const char *fn, void *hk)
+{
+    uint8_t *b = (uint8_t *)m; IMAGE_NT_HEADERS *nt; IMAGE_EXPORT_DIRECTORY *ed; DWORD *names, *funcs; WORD *ords; DWORD i, old;
+    if (!m) return;
+    nt = (IMAGE_NT_HEADERS *)(b + ((IMAGE_DOS_HEADER *)b)->e_lfanew);
+    if (!nt->OptionalHeader.DataDirectory[0].VirtualAddress) return;
+    ed = (IMAGE_EXPORT_DIRECTORY *)(b + nt->OptionalHeader.DataDirectory[0].VirtualAddress);
+    names = (DWORD *)(b + ed->AddressOfNames); funcs = (DWORD *)(b + ed->AddressOfFunctions); ords = (WORD *)(b + ed->AddressOfNameOrdinals);
+    for (i = 0; i < ed->NumberOfNames; i++) if (!strcmp((char *)(b + names[i]), fn)) {
+        DWORD *f = &funcs[ords[i]];
+        if (VirtualProtect(f, 4, PAGE_READWRITE, &old)) { *f = (DWORD)((uint8_t *)hk - b); VirtualProtect(f, 4, old, &old); }
+        return;
+    }
 }
 
 void movie_install(void)
@@ -268,4 +354,10 @@ void movie_install(void)
     o_BinkOpen = *(BinkOpen_t *)IAT(BINKOPEN); gjp_wr32(IAT(BINKOPEN), (uint32_t)hk_BinkOpen);
     o_Copy = *(CopyToBuf_t *)IAT(BINKCOPYTOBUF); gjp_wr32(IAT(BINKCOPYTOBUF), (uint32_t)hk_Copy);
     o_Close = *(BinkClose_t *)IAT(BINKCLOSE); gjp_wr32(IAT(BINKCLOSE), (uint32_t)hk_Close);
+    {
+        HMODULE bk = GetModuleHandleA("binkw32.dll");
+        eat_patch(bk, "_BinkOpen@8", hk_BinkOpen);
+        eat_patch(bk, "_BinkCopyToBuffer@28", hk_Copy);
+        eat_patch(bk, "_BinkClose@4", hk_Close);
+    }
 }

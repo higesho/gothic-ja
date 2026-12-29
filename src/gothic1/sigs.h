@@ -3,7 +3,7 @@
    kind 0: その位置、1: その位置の 4 バイト値（即値のアドレス）、2: その位置の call の行き先 */
 #pragma once
 typedef struct { const char *name, *pat; int off, kind; } Sig;
-enum { S_PRINTCHARS, S_GETFONTX, S_TEXLOAD, S_STR_TIDY, S_STR_ASSIGN, S_PRINTLINE, S_ZSTRING_VT, S_CONEVAL, S_ZCTOR, S_GKEY, S_COUNT };
+enum { S_PRINTCHARS, S_GETFONTX, S_TEXLOAD, S_STR_TIDY, S_STR_ASSIGN, S_PRINTLINE, S_ZSTRING_VT, S_CONEVAL, S_ZCTOR, S_GKEY, S_OGAME, S_COUNT };
 #ifdef GJP_SIGS_TABLE
 static const Sig g_sigs[S_COUNT] = {
     { "PRINTCHARS", "64 a1 00 00 00 00 6a ff 68 ?? ?? ?? ?? 50 64 89 25 00 00 00 00 83 ec 60 55 56 8b f1 8b 46 60 33", 0, 0 },   /* Steam 006fff80 */
@@ -16,5 +16,6 @@ static const Sig g_sigs[S_COUNT] = {
     { "CONEVAL", "6a ff 68 ?? ?? ?? ?? 64 a1 00 00 00 00 50 64 89 25 00 00 00 00 81 ec 90 02 00 00 53", 0, 0 },   /* Steam 00641420 */
     { "ZCTOR", "8b 44 24 08 53 55 8b e9 8a 08 56 33 f6 88 4d 00", 0, 0 },   /* Steam 00409db0 */
     { "GKEY", "53 56 57 8b 7c 24 10 57 8b f1 e8 ?? ?? ?? ?? 8b d8 85 db 0f", 0, 0 },   /* Steam 00473220 */
+    { "OGAME", "04 89 7b 0c 89 3d ?? ?? ?? ?? e8 ?? ?? ?? ?? e8 ?? ?? ?? ?? 8b 0d", 6, 1 },   /* Steam 00424a31 */
 };
 #endif

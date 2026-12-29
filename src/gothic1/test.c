@@ -36,9 +36,11 @@ static char *g_cmdbuf; static int g_spos;
 /* ---- drawn.txt ---- */
 static FILE *g_drawn;
 static uint32_t g_seen[1 << 16];
+static void frame(IDirectDrawSurface7 *back);
 void test_drawn(const char *s, int x, int y)
 {
     uint32_t h = 2166136261u; const uint8_t *p; int nb = 0;
+    frame(0);   /* D3D11 Renderer では DirectDraw も入力取得も来ないことがあるので、文字描画からもコマンドを読む */
     for (p = (const uint8_t *)s; *p; p++) { h ^= *p; h *= 16777619u; }
     if (g_seen[h & 0xffff] == h) return;
     g_seen[h & 0xffff] = h;
@@ -91,6 +93,7 @@ static void save_surface(IDirectDrawSurface7 *s, const char *file)
 }
 
 /* ---- コマンド ---- */
+static DWORD g_lastflip;
 static void poll_cmd(void)
 {
     if ((int)(GetTickCount() - g_until) < 0 || g_shot[0]) return;
@@ -115,7 +118,11 @@ static void poll_cmd(void)
             g_until = GetTickCount() + ms + 100;
         } else if (!strncmp(line, "down ", 5)) { int dik = atoi(line + 5); if (dik > 0 && dik < 256) { g_keyon[dik] = 2; } }
         else if (!strncmp(line, "up ", 3)) { int dik = atoi(line + 3); if (dik > 0 && dik < 256) g_keyon[dik] = 0; }
-        else if (!strncmp(line, "shot ", 5)) { sprintf(g_shot, "%s%s", g_dir2, line + 5); }
+        else if (!strncmp(line, "shot ", 5)) {
+            /* D3D11 Renderer などで DirectDraw の表示が来ないときは撮らない（外から PrintWindow で撮る） */
+            if (GetTickCount() - g_lastflip < 2000) sprintf(g_shot, "%s%s", g_dir2, line + 5);
+            else glog("shot skipped (no ddraw)");
+        }
         else if (!strncmp(line, "wait ", 5)) g_until = GetTickCount() + atoi(line + 5);
         else if (!strncmp(line, "vk ", 3)) {   /* vk <仮想キー> <スキャンコード>：窓へ WM_KEYDOWN/UP を送る */
             int vk = 0, sc = 0; sscanf(line + 3, "%d %d", &vk, &sc);
@@ -141,7 +148,7 @@ static DDCreateEx_t o_DDCreateEx; static CreateSurface_t o_CreateSurface; static
 /* 1 フレームに 1 回：キーボードの GetDeviceState から呼ぶ（窓モードでは Flip が来ないため） */
 static void frame(IDirectDrawSurface7 *back)
 {
-    if (back) { static int nb; if (g_shot[0] && ++nb >= 3) { nb = 0; save_surface(back, g_shot); g_shot[0] = 0; } return; }
+    if (back) { static int nb; g_lastflip = GetTickCount(); if (g_shot[0] && ++nb >= 3) { nb = 0; save_surface(back, g_shot); g_shot[0] = 0; } return; }
     poll_cmd();
     {
         int i;

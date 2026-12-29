@@ -84,6 +84,8 @@ SIGS = [
     ('CONEVAL',    0x641420, 0),   # コンソール命令の評価
     ('ZCTOR',      0x409db0, 0),   # std::string(const char*, allocator)
     ('GKEY',       0x473220, 0),   # キー入力
+    # 無くてもよい
+    ('OGAME',      0x8da6bc, 1),   # oCGame* ogame（D3D11 Renderer の文字の拡大率を swimBar の幅から求める）
 ]
 
 if __name__ == '__main__':

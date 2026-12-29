@@ -1,4 +1,4 @@
-/* Gothic (1.08k_mod, Steam) 日本語化 DLL（winmm.dll の代理）
+/* Gothic (1.08k_mod, Steam) 日本語化 DLL（wsock32.dll の代理。v1.1 までは winmm.dll）
  *  - VDFS の IAT をフックし、GOTHIC.DAT / MENU.DAT / OU.BIN を訳入りに作り直して渡す
  *  - 日本語グリフのページ画像（ZTEX）を仮想ファイルとして渡す
  *  - zCView::PrintChars と zCFont::GetFontX を差し替え、EUC-JP の 2 バイト文字を描く
@@ -40,7 +40,7 @@ static void wr(uint32_t a, const void *p, int n)
     VirtualProtect((void *)a, n, old, &old);
     FlushInstructionCache(GetCurrentProcess(), (void *)a, n);
 }
-static void wr32(uint32_t a, uint32_t v) { wr(a, &v, 4); }
+static void wr32(uint32_t a, uint32_t v) { if (a) wr(a, &v, 4); }
 static void *hook(uint32_t a, int n, const char *expect, void *fn)
 {
     uint8_t *t;
@@ -440,7 +440,11 @@ BOOL WINAPI DllMain(HINSTANCE h, DWORD reason, LPVOID r)
     if (reason == DLL_PROCESS_ATTACH) {
         DisableThreadLibraryCalls(h);
         proxy_init();
-        init(h);
+        /* 旧版の winmm.dll と新版の wsock32.dll が両方あっても、フックは一度だけ */
+        if (!GetEnvironmentVariableA("GOTHICJP_ACTIVE", NULL, 0)) {
+            SetEnvironmentVariableA("GOTHICJP_ACTIVE", "1");
+            init(h);
+        }
     }
     return TRUE;
 }
