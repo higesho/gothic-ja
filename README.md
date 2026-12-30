@@ -12,7 +12,7 @@ Steam で販売されている版を対象にしています。
 | 作品 | 状態 | ダウンロード |
 |---|---|---|
 | ゴシック（Gothic） | 公開中 | [Gothic_JP.zip](https://github.com/higesho/gothic-ja/releases/tag/gothic1-v1.2) |
-| ゴシック II（Gothic II: Gold Edition） | 公開中 | [Gothic2_JP.zip](https://github.com/higesho/gothic-ja/releases/tag/gothic2-v1.1) |
+| ゴシック II（Gothic II: Gold Edition） | 公開中 | [Gothic2_JP.zip](https://github.com/higesho/gothic-ja/releases/tag/gothic2-v1.2) |
 | ゴシック 3（Gothic 3） | 公開中 | [Gothic3_JP.zip](https://github.com/higesho/gothic-ja/releases/tag/gothic3-v1.1) |
 | ゴシック 3 フォーセイクン・ゴッズ（Gothic 3: Forsaken Gods Enhanced Edition） | 公開中 | [Gothic3FG_JP.zip](https://github.com/higesho/gothic-ja/releases/tag/gothic3fg-v1.0) |
 | アルカニア（ArcaniA – Gothic 4） | 公開中 | [ArcaniA_JP.zip](https://github.com/higesho/gothic-ja/releases/tag/arcania-v1.0) |
