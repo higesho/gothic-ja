@@ -323,18 +323,28 @@ static int g_chained;
    日本語の区間の差し替え番号は 0x21〜0xE9 に収める */
 #define PADC0 0xEA
 static const uint8_t g_padc[] = { 0xFF, 0xFE, 0xFD, 0xFC, 0xFB, 0xFA, 0xF9, 0xF8, 0xF7, 0xF6, 0xF5, 0xF4, 0xF3, 0xF2, 0xF1, 0xF0, 0xEF, 0xEE, 0xED, 0xEC, 0xEB, 0xEA };
-/* 幅 w の位置合わせ文字列を dst に書き、文字数を返す。各文字は「幅＋1」進む。u/v は透明な点 */
-static int pad_make(void *font, int w, float u, float v, uint8_t *dst)
+/* 前に並ぶ文字列 pre（n 個。0〜255 は文字の幅、0x100|c は空白などの文字 c そのもの）と同じ送りになる透明な文字列を dst に書き、文字数を返す。
+   拡大のとき文字ごとに幅を整数へ丸める描画（D3D11 Renderer での PrintLine）でも位置が合うよう、必ず 1 文字を 1 文字で置き換える。u/v は透明な点 */
+static int pad_make(void *font, const uint16_t *pre, int n, float u, float v, uint8_t *dst)
 {
     uint8_t *fw = FONT_W(font); float *u0 = FONT_UV0(font), *u1 = FONT_UV1(font);
-    int k = 0;
-    while (w > 0 && k < (int)sizeof g_padc) {
-        int a = w > 256 ? 256 : w, c = g_padc[k];
-        fw[c] = (uint8_t)(a - 1);
-        u0[c * 2] = u1[c * 2] = u; u0[c * 2 + 1] = u1[c * 2 + 1] = v;
-        dst[k++] = (uint8_t)c; w -= a;
+    int i, q, used = 0, wd[sizeof g_padc];
+    for (i = 0; i < n; i++) {
+        if (pre[i] & 0x100) { dst[i] = (uint8_t)pre[i]; continue; }
+        for (q = 0; q < used; q++) if (wd[q] == pre[i]) break;
+        if (q == used) {
+            if (used < (int)sizeof g_padc) {
+                int c = g_padc[q];
+                wd[used++] = pre[i]; fw[c] = (uint8_t)pre[i];
+                u0[c * 2] = u1[c * 2] = u; u0[c * 2 + 1] = u1[c * 2 + 1] = v;
+            } else {   /* 幅の種類が多すぎるときは、いちばん近い幅で代える */
+                int k, d = 999;
+                for (k = 0; k < used; k++) if (abs(wd[k] - pre[i]) < d) { d = abs(wd[k] - pre[i]); q = k; }
+            }
+        }
+        dst[i] = g_padc[q];
     }
-    return k;
+    return n;
 }
 
 /* 文字列を ASCII の区間と日本語の区間に分けて描く。fn(ctx, x, 部分文字列) が元の描画を呼ぶ */
@@ -343,8 +353,9 @@ static void jp_draw(void *font, JF *j, ZStr *s0, int x, DrawFn fn, void *ctx)
 {
     const uint8_t *p; int n, i, cx;
     static uint8_t bw[256]; static float bu0[512], bu1[512];
-    uint8_t buf0[32 + 512], *buf = buf0 + 32;
-    static uint8_t ab[32 + 4096];
+    uint8_t buf[512];
+    static uint8_t ab[4096 + 4096];
+    static uint16_t pre[4096]; int npre = 0;   /* ここまでに描いた文字の幅（位置合わせ用） */
     static uint8_t fb[4096]; ZStr sf, *s = &sf;
     /* 折り返し印の空白を除く */
     {
@@ -394,10 +405,9 @@ static void jp_draw(void *font, JF *j, ZStr *s0, int x, DrawFn fn, void *ctx)
                 FONT_TEX(font) = tex;
                 if (g_chained) {
                     int row = PAGE / j->ch - 1, np;
-                    uint8_t pb[32];
-                    np = pad_make(font, cx - x, 0.5f / PAGE, (row * j->ch + j->ch / 2) / (float)PAGE, pb);
-                    memcpy(buf - np, pb, np);
-                    z.ptr = (char *)(buf - np); z.len = k + np;
+                    np = pad_make(font, pre, npre, 0.5f / PAGE, (row * j->ch + j->ch / 2) / (float)PAGE, ab);
+                    memcpy(ab + np, buf, k);
+                    z.ptr = (char *)ab; z.len = k + np;
                     fn(ctx, x, &z);
                 } else {
                     z.ptr = (char *)buf; z.len = k;
@@ -407,8 +417,9 @@ static void jp_draw(void *font, JF *j, ZStr *s0, int x, DrawFn fn, void *ctx)
                 memcpy(fw, bw, 256); memcpy(u0, bu0, sizeof bu0); memcpy(u1, bu1, sizeof bu1);
             }
             cx += k * (j->adv + 1);
+            for (q = 0; q < k && npre < 4096; q++) pre[npre++] = (uint16_t)j->adv;
         } else {
-            int st = i, w = 0;
+            int st = i, w = 0, q;
             uint8_t *fw = FONT_W(font);
             while (i < n && !ISJP(p, i, n)) {
                 uint8_t c = p[i];
@@ -420,7 +431,7 @@ static void jp_draw(void *font, JF *j, ZStr *s0, int x, DrawFn fn, void *ctx)
                 float *u0 = FONT_UV0(font), *u1 = FONT_UV1(font);
                 int np;
                 memcpy(bw, fw, 256); memcpy(bu0, u0, sizeof bu0); memcpy(bu1, u1, sizeof bu1);
-                np = pad_make(font, cx - x, (u0[0x40] + u1[0x40]) / 2, (u0[0x41] + u1[0x41]) / 2, ab);
+                np = pad_make(font, pre, npre, (u0[0x40] + u1[0x40]) / 2, (u0[0x41] + u1[0x41]) / 2, ab);
                 memcpy(ab + np, p + st, i - st);
                 z.ptr = (char *)ab; z.len = np + i - st;
                 fn(ctx, x, &z);
@@ -430,6 +441,7 @@ static void jp_draw(void *font, JF *j, ZStr *s0, int x, DrawFn fn, void *ctx)
                 fn(ctx, cx, &z);
             }
             cx += w;
+            for (q = st; q < i && npre < 4096; q++) pre[npre++] = p[q] > 0x20 ? fw[p[q]] : (uint16_t)(0x100 | p[q]);
         }
     }
 }
